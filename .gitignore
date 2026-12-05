@@ -7,6 +7,8 @@ input.png
 *.jpeg
 *.png
 !assets/redaktop-wordmark.png
+!assets/studio-glass-background.png
+!assets/redaktop-r-metal.png
 !assets/guide-bad-hair.png
 !assets/guide-bad-distant.png
 !assets/guide-good-three-quarter.png

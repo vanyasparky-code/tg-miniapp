@@ -1,0 +1,71 @@
+function prepareComposer() {
+  document.querySelectorAll(".sidebar .nav-item").forEach(button=>button.title=button.textContent.trim());
+  const form = document.querySelector("#createLayout .form-grid");
+  const toolbar = document.createElement("div");
+  toolbar.className = "composer-toolbar";
+  toolbar.id = "composerToolbar";
+  const advanced = document.createElement("details");
+  advanced.className = "composer-details";
+  advanced.id = "composerAdvanced";
+  advanced.innerHTML = '<summary><i data-lucide="sliders-horizontal"></i><span>Настройки</span><i data-lucide="chevron-down"></i></summary><div class="composer-advanced-grid"></div>';
+  const media = document.createElement("details");
+  media.className = "composer-details";
+  media.id = "composerMedia";
+  media.innerHTML = '<summary><i data-lucide="paperclip"></i><span>Материалы</span><span id="composerMediaCount"></span><i data-lucide="chevron-down"></i></summary><div class="composer-media-grid"></div>';
+  form.prepend(document.getElementById("promptField"),toolbar);
+  ["customTypeField","modelField","ratioField","resolutionField","qualityField"].forEach(id => toolbar.append(document.getElementById(id)));
+  ["durationField","generateAudioField","bitrateField","outputFormatField","presetField"].forEach(id => advanced.lastElementChild.append(document.getElementById(id)));
+  ["customVideoField","customReferencesField"].forEach(id => media.lastElementChild.append(document.getElementById(id)));
+  form.append(media,advanced);
+  const footer=document.createElement("div");
+  footer.className="composer-footer";
+  footer.id="composerFooter";
+  footer.append(document.getElementById("customPricingField"),document.getElementById("customAction"));
+  form.append(footer);
+  document.getElementById("customGenerateButton").innerHTML = '<i data-lucide="sparkles"></i><span>Сгенерировать</span>';
+  document.getElementById("durationSelect").setAttribute("aria-label","Длительность");
+  document.getElementById("customPrompt").addEventListener("input", updateGenerateAvailability);
+  document.addEventListener("change",event=>{
+    if(event.target.matches("#customVideoInput,#customImageInput"))requestAnimationFrame(updateComposer);
+  });
+  document.addEventListener("click",event=>{
+    if(event.target.closest("[data-remove-custom-video],[data-remove-custom-image]"))requestAnimationFrame(updateComposer);
+  });
+  document.getElementById("modalBackdrop").addEventListener("keydown",event=>{
+    if(event.key!=="Tab")return;
+    const focusable=[...event.currentTarget.querySelectorAll("button,input,select,textarea,a[href]")].filter(element=>!element.disabled&&element.getClientRects().length);
+    const first=focusable[0],last=focusable.at(-1);
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus()}
+    if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus()}
+  });
+}
+
+function updateComposer() {
+  const custom = state.mode === "custom";
+  document.getElementById("composerToolbar").hidden = !custom;
+  document.getElementById("composerAdvanced").hidden = !custom;
+  const config = customModel();
+  const media = document.getElementById("composerMedia");
+  media.hidden = !custom || !(config?.genjutsu || config?.allowsVideo || config?.maxImages);
+  const required = config?.requiresVideo || config?.requiresMedia || config?.minImages > 0;
+  if (required) media.open = true;
+  const count = state.customImages.length + Number(Boolean(state.customVideo));
+  document.getElementById("composerMediaCount").textContent = count ? String(count) : "";
+  document.querySelectorAll("[data-custom-type]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.customType === state.customType)));
+  updateGenerateAvailability();
+  document.getElementById("composerFooter").hidden = !custom;
+}
+
+function updateGenerateAvailability() {
+  const config = customModel();
+  const supported = Boolean(config?.seedance || config?.genjutsu);
+  const generate = document.getElementById("customGenerateButton");
+  generate.disabled = !supported || !document.getElementById("customPrompt").value.trim() || Boolean(state.customSubmitting);
+  generate.title = !supported ? "Фото-модель будет подключена следующим этапом" : "";
+}
+
+function mountComposer(view) {
+  if (view === "home" || view === "create") {
+    document.getElementById(view === "home" ? "homeComposer" : "createMount").append(document.getElementById("createLayout"));
+  }
+}
