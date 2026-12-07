@@ -14,6 +14,9 @@
 Язык|Language|Idioma
 Гость|Guest|Invitado
 Пользователь|User|Usuario
+Не удалось загрузить профиль. Попробуйте ещё раз или обратитесь в поддержку.|Could not load your profile. Try again or contact support.|No se pudo cargar tu perfil. Inténtalo de nuevo o contacta con soporte.
+Отправка писем пока не настроена. Обратитесь в поддержку.|Email delivery is not configured yet. Contact support.|El envío de correos aún no está configurado. Contacta con soporte.
+Проверьте адрес электронной почты.|Check your email address.|Comprueba tu dirección de correo electrónico.
 Войти|Sign in|Iniciar sesión
 Выйти|Sign out|Cerrar sesión
 Вход|Sign in|Inicio de sesión

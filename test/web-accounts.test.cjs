@@ -1,0 +1,127 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const path = require("node:path");
+
+const root = path.join(__dirname, "..");
+
+function workerFixture(authUser = { id: "auth-a", user_metadata: {} }) {
+  const rows = new Map();
+  const queries = [];
+  const database = {
+    auth: { getUser: async () => ({ data: { user: authUser }, error: null }) },
+    from(table) {
+      if (table === "app_users") return {
+        upsert(values, options) {
+          const key = `${options.onConflict}:${values[options.onConflict]}`;
+          const row = { id: `profile-${rows.size + 1}`, balance_tokens: 0, ...rows.get(key), ...values };
+          rows.set(key, row);
+          return { select: () => ({ single: async () => ({ data: row, error: null }) }) };
+        },
+      };
+      const filters = [];
+      const query = {
+        select() { return query; },
+        eq(column, value) { filters.push([column, value]); return query; },
+        order() { return query; },
+        limit() { queries.push({ table, filters }); return Promise.resolve({ data: [], error: null }); },
+      };
+      return query;
+    },
+  };
+  const context = vm.createContext({
+    require(name) { return name === "@supabase/supabase-js" ? { createClient: () => database } : require(name); },
+    process: { env: { BOT_TOKEN: "unit-test-only", SUPABASE_URL: "https://example.invalid" } },
+    Buffer, URL, console, setTimeout, clearTimeout,
+  });
+  const source = fs.readFileSync(path.join(root, "worker.js"), "utf8");
+  assert.match(source, /\nstartWorker\(\);\s*$/);
+  vm.runInContext(source.replace(/\nstartWorker\(\);\s*$/, ""), context);
+  return { context, rows, queries, database };
+}
+
+test("Supabase identity is verified by Auth, not taken from the request body", async () => {
+  const { context } = workerFixture({ id: "verified-user", user_metadata: { full_name: "Test User" } });
+  const identity = await context.resolvePlatformIdentity(
+    { headers: { authorization: "Bearer header.payload.signature" } },
+    { authUserId: "forged-user", id: "forged-profile" },
+  );
+  assert.equal(identity.authUserId, "verified-user");
+  assert.equal(identity.first_name, "Test User");
+});
+
+test("invalid Supabase sessions cannot access a profile", async () => {
+  const { context, database } = workerFixture();
+  database.auth.getUser = async () => ({ data: { user: null }, error: new Error("Invalid token") });
+  await assert.rejects(
+    context.resolvePlatformIdentity({ headers: { authorization: "Bearer invalid.test.jwt" } }),
+    error => error.statusCode === 401 && error.apiCode === "AUTH_REQUIRED",
+  );
+});
+
+test("repeated profile loads preserve the ID and balance", async () => {
+  const { context, rows } = workerFixture();
+  const identity = { authUserId: "auth-a", first_name: "Test User" };
+  const first = await context.getPlatformAccount(identity);
+  rows.get("auth_user_id:auth-a").balance_tokens = 37;
+  const second = await context.getPlatformAccount(identity);
+  assert.equal(first.user.id, second.user.id);
+  assert.equal(second.balance_tokens, 37);
+  assert.equal(rows.size, 1);
+});
+
+test("different users and Telegram accounts have separate profiles", async () => {
+  const { context } = workerFixture();
+  const first = await context.getPlatformAccount({ authUserId: "auth-a" });
+  const second = await context.getPlatformAccount({ authUserId: "auth-b" });
+  const telegram = await context.getPlatformAccount({ id: "auth-a" });
+  assert.notEqual(first.user.id, second.user.id);
+  assert.notEqual(first.user.id, telegram.user.id);
+});
+
+test("web history is scoped to the saved platform profile", async () => {
+  const { context, queries } = workerFixture();
+  const identity = { authUserId: "auth-a" };
+  const account = await context.getPlatformAccount(identity);
+  await context.getPlatformHistory(identity);
+  assert.deepEqual(queries, [
+    { table: "orders", filters: [["app_user_id", account.user.id]] },
+    { table: "custom_generations", filters: [["user_id", account.user.id]] },
+  ]);
+});
+
+test("existing Telegram browser sessions still work", async () => {
+  const { context } = workerFixture();
+  const token = context.createWebSessionToken({ id: 12345, first_name: "Test" });
+  const identity = await context.resolvePlatformIdentity({ headers: { authorization: `Bearer ${token}` } });
+  assert.equal(identity.id, "12345");
+});
+
+test("website auth restores a saved session and clears it on sign-out", async () => {
+  const session = { user: { id: "auth-a", email: "test@example.invalid" } };
+  const observed = [];
+  let signedOut = false;
+  const context = vm.createContext({
+    window: {},
+    document: { getElementById: () => null },
+    location: { href: "https://example.invalid/", pathname: "/", origin: "https://example.invalid" },
+    URL, URLSearchParams, setTimeout,
+  });
+  vm.runInContext(fs.readFileSync(path.join(root, "web-auth.js"), "utf8"), context);
+  const auth = context.window.createWebsiteAuth({
+    auth: {
+      onAuthStateChange() {},
+      getSession: async () => ({ data: { session } }),
+      signOut: async () => ({ error: null }),
+    },
+    onSession: value => observed.push(value),
+    platformSignOut: () => { signedOut = true; },
+    loadProviders: async () => ({ external: { google: false } }),
+  });
+  await auth.init();
+  assert.equal(observed[0], session);
+  await auth.signOut();
+  assert.equal(observed[1], null);
+  assert.equal(signedOut, true);
+});

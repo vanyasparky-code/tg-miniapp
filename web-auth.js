@@ -1,8 +1,14 @@
 (function () {
-  window.createWebsiteAuth = function ({ auth, openModal, closeModal, onSession, platformSignOut, telegramSignIn }) {
+  window.createWebsiteAuth = function ({ auth, openModal, closeModal, onSession, platformSignOut, telegramSignIn, loadProviders = async () => ({}) }) {
     let mode = "sign-in";
     let revision = 0;
     let session = null;
+    let googleEnabled = false;
+    const providersReady = Promise.resolve().then(loadProviders).then(settings => {
+      googleEnabled = settings?.external?.google === true;
+      const button = document.getElementById("websiteGoogleLogin");
+      if (button) button.hidden = !googleEnabled;
+    }).catch(() => {});
     const formTitle = {
       "sign-in": "Войти",
       "sign-up": "Создать аккаунт",
@@ -16,6 +22,8 @@
       over_email_send_rate_limit: "Слишком много попыток. Попробуйте позже.",
       over_request_rate_limit: "Слишком много попыток. Попробуйте позже.",
       otp_expired: "Ссылка истекла. Запросите новую.",
+      email_address_not_authorized: "Отправка писем пока не настроена. Обратитесь в поддержку.",
+      email_address_invalid: "Проверьте адрес электронной почты.",
     };
 
     function callbackUrl(recovery = false) {
@@ -30,7 +38,7 @@
 
     function updateSession(nextSession) {
       session = nextSession;
-      onSession(nextSession);
+      return onSession(nextSession);
     }
 
     function show(nextMode = "sign-in", message = "", email = "") {
@@ -47,7 +55,7 @@
             ${needsPassword ? `<label><span>${mode === "recovery" ? "Новый пароль" : "Пароль"}</span><input class="input" type="password" name="password" autocomplete="${mode === "sign-in" ? "current-password" : "new-password"}" ${mode === "sign-in" ? "" : 'minlength="8"'} required></label>` : ""}
             <p class="auth-message" id="websiteAuthMessage" role="status" hidden></p>
             <button type="submit" class="button primary full">${buttonText}</button>
-            ${mode === "sign-in" || mode === "sign-up" ? '<button type="button" class="button secondary full" id="websiteGoogleLogin"><i data-lucide="globe"></i>Продолжить с Google</button>' : ""}
+            ${mode === "sign-in" || mode === "sign-up" ? `<button type="button" class="button secondary full" id="websiteGoogleLogin" ${googleEnabled ? "" : "hidden"}><i data-lucide="globe"></i>Продолжить с Google</button>` : ""}
             <div class="auth-links">
               ${mode === "sign-in" ? '<button type="button" data-auth-mode="sign-up">Создать аккаунт</button><button type="button" data-auth-mode="reset">Забыли пароль?</button><button type="button" id="websiteTelegramLogin">Войти через Telegram</button>' : ""}
               ${mode === "sign-up" || mode === "reset" ? '<button type="button" data-auth-mode="sign-in">Вернуться ко входу</button>' : ""}
@@ -100,10 +108,10 @@
           else if (mode === "recovery") {
             const { error } = await auth.signOut({ scope: "local" });
             if (error) throw error;
-            updateSession(null);
+            await updateSession(null);
             show("sign-in", "Пароль обновлён. Войдите с новым паролем.");
           } else {
-            if (result.data?.session) updateSession(result.data.session);
+            if (result.data?.session) await updateSession(result.data.session);
             closeModal();
           }
         }, "Не удалось выполнить запрос. Попробуйте ещё раз.");
@@ -111,23 +119,25 @@
 
       const google = document.getElementById("websiteGoogleLogin");
       if (google) google.onclick = () => run(async () => {
+        if (!googleEnabled) return;
         const { error } = await auth.signInWithOAuth({ provider: "google", options: { redirectTo: callbackUrl() } });
         if (error) throw error;
       }, "Не удалось войти через Google.");
     }
 
     async function init() {
+      await providersReady;
       const url = new URL(location.href);
       const recovery = url.searchParams.get("auth") === "recovery";
       const hasCallbackError = url.searchParams.has("error") || new URLSearchParams(url.hash.slice(1)).has("error");
       auth.onAuthStateChange((event, nextSession) => {
         setTimeout(() => {
-          updateSession(nextSession);
+          Promise.resolve(updateSession(nextSession)).catch(() => {});
           if (event === "PASSWORD_RECOVERY") show("recovery");
         }, 0);
       });
       const { data } = await auth.getSession();
-      updateSession(data.session);
+      await updateSession(data.session);
       if (recovery && data.session && !hasCallbackError) show("recovery");
       if (hasCallbackError || (recovery && !data.session)) show("sign-in", "Ссылка истекла или вход был отменён.");
       if (recovery || hasCallbackError) {
@@ -142,7 +152,7 @@
         const { error } = await auth.signOut({ scope: "local" });
         if (error) throw error;
       }
-      updateSession(null);
+      await updateSession(null);
       platformSignOut();
     }
 

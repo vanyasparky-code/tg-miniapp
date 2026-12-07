@@ -57,6 +57,7 @@ const TOKEN_PACKAGES = {
   "tokens-700": { id: "tokens-700", tokens: 700, basePriceRub: 1750, priceRub: 1645, discountPercent: 6 },
   "tokens-1000": { id: "tokens-1000", tokens: 1000, basePriceRub: 2500, priceRub: 2300, discountPercent: 8 },
   "tokens-2000": { id: "tokens-2000", tokens: 2000, basePriceRub: 5000, priceRub: 4500, discountPercent: 10 },
+  "tokens-5000": { id: "tokens-5000", tokens: 5000, basePriceRub: 12500, priceRub: 11250, discountPercent: 10 },
 };
 const TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const GENJUTSU_RETAIL_MULTIPLIER = 2;
@@ -1766,7 +1767,8 @@ function createRobokassaPaymentUrl(order) {
   return paymentUrl.toString();
 }
 
-function createRobokassaTokenPaymentUrl(payment) {
+function createRobokassaTokenPaymentUrl(payment, language) {
+  const culture = language === "en" || language === "es" ? "en" : "ru";
   const { merchantLogin, password1, hashAlgorithm, isTest } =
     getRobokassaConfig();
   const outSum = formatRobokassaOutSum(payment.amount_rub);
@@ -1785,10 +1787,10 @@ function createRobokassaTokenPaymentUrl(payment) {
   paymentUrl.searchParams.set("InvId", invId);
   paymentUrl.searchParams.set(
     "Description",
-    `Redaktop ai: ${payment.tokens} токенов`
+    `Redaktop ai: ${payment.tokens} ${culture === "en" ? "tokens" : "токенов"}`
   );
   paymentUrl.searchParams.set("SignatureValue", signature);
-  paymentUrl.searchParams.set("Culture", "ru");
+  paymentUrl.searchParams.set("Culture", culture);
 
   for (const [key, value] of Object.entries(shpParams)) {
     paymentUrl.searchParams.set(key, value);
@@ -1993,6 +1995,7 @@ async function sendStarsInvoice(chatId, order) {
 }
 
 async function sendTelegramVideo(chatId, videoUrl) {
+  if (!chatId) return;
   await telegramApi("sendVideo", {
     chat_id: chatId,
     video: videoUrl,
@@ -2612,7 +2615,7 @@ async function refundOrderTokens(order, reason) {
 }
 
 async function processGenjutsuTemplateOrder(order, template) {
-  const photoUrls = getOrderPhotoUrls(order);
+  const photoUrls = await orderPhotoUrlsForProvider(order);
   const requiredPhotoCount = getTemplateRequiredPhotoCount(
     template,
     order.template_options
@@ -2764,7 +2767,7 @@ async function processGenjutsuTemplateOrder(order, template) {
 }
 
 async function processSeedanceEditTemplateOrder(order, template) {
-  const photoUrls = getOrderPhotoUrls(order);
+  const photoUrls = await orderPhotoUrlsForProvider(order);
   const requiredPhotoCount = getTemplateRequiredPhotoCount(
     template,
     order.template_options
@@ -2915,7 +2918,9 @@ async function processOrder(order) {
     return;
   }
 
-  const subscribed = await isUserSubscribedToChannel(order.telegram_user_id);
+  const subscribed =
+    (!order.telegram_user_id && Boolean(order.app_user_id)) ||
+    await isUserSubscribedToChannel(order.telegram_user_id);
 
   if (!subscribed) {
     console.log("User is not subscribed, stopping order:", order.id);
@@ -3055,7 +3060,7 @@ if (!order.bot_prepare_message_sent) {
   let enhancedPhotoUrl = order.enhanced_photo_url;
 
   if (!enhancedPhotoUrl) {
-    const photoUrls = getOrderPhotoUrls(order);
+    const photoUrls = await orderPhotoUrlsForProvider(order);
 
     if (photoUrls.length === 0) {
       throw new Error(`Order has no original photo URLs: ${order.id}`);
@@ -3298,9 +3303,9 @@ async function processCustomGeneration(generation) {
     return;
   }
 
-  const subscribed = await isUserSubscribedToChannel(
-    generation.telegram_user_id
-  );
+  const subscribed =
+    (!generation.telegram_user_id && Boolean(generation.user_id)) ||
+    await isUserSubscribedToChannel(generation.telegram_user_id);
 
   if (!subscribed) {
     await sendSubscriptionRequiredMessage(generation.telegram_user_id, "repeat");
@@ -3337,9 +3342,14 @@ async function processCustomGeneration(generation) {
   let statusUrl = generation.provider_status_url;
 
   if (!requestId) {
+    const source = generation.telegram_user_id ? generation : {
+      ...generation,
+      video_url: generation.video_url ? await signWebUpload(generation.video_url) : null,
+      image_urls: await Promise.all((generation.image_urls || []).map(signWebUpload)),
+    };
     const request = await createGeneration(
       generation.model_id,
-      buildCustomGenerationPayload(generation)
+      buildCustomGenerationPayload(source)
     );
     requestId = request.generationId;
     statusUrl = request.statusUrl;
@@ -3555,6 +3565,27 @@ function normalizeUploadedMediaUrl(value, label, telegramUserId) {
   }
 
   return normalized;
+}
+
+function validateWebUpload(value, authUserId) {
+  const [folder, filename, extra] = String(value || "").split("/");
+  if (folder !== authUserId || !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,255}$/.test(filename || "") || extra !== undefined) {
+    throw createHttpError("Upload your files through REDAKTOP.", 400, "INVALID_MEDIA_URL");
+  }
+  return `${folder}/${filename}`;
+}
+
+async function signWebUpload(path) {
+  const { data, error } = await supabase.storage.from("web-uploads").createSignedUrl(path, 3600);
+  if (error || !data?.signedUrl) {
+    throw createHttpError("The uploaded file is unavailable.", 400, "INVALID_MEDIA_URL");
+  }
+  return data.signedUrl;
+}
+
+async function orderPhotoUrlsForProvider(order) {
+  const urls = getOrderPhotoUrls(order);
+  return !order.telegram_user_id && order.app_user_id ? Promise.all(urls.map(signWebUpload)) : urls;
 }
 
 async function getRemoteContentLength(url) {
@@ -3908,26 +3939,46 @@ function getBearerToken(req) {
   return authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
 }
 
-function resolvePlatformTelegramUser(req, body = {}) {
+function getHistorySigningKey() {
+  return process.env.HISTORY_DOWNLOAD_SECRET ||
+    process.env.BOT_TOKEN ||
+    process.env.SUPABASE_SERVICE_KEY;
+}
+
+async function resolvePlatformIdentity(req, body = {}) {
   if (body.init_data) {
     return verifyTelegramInitData(body.init_data);
   }
 
-  return verifyWebSessionToken(getBearerToken(req));
+  const token = getBearerToken(req);
+  if (token.split(".").length !== 3) return verifyWebSessionToken(token);
+
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data?.user?.id) {
+    throw createHttpError("Your session has expired. Sign in again.", 401, "AUTH_REQUIRED");
+  }
+
+  const user = data.user;
+  const name = user.user_metadata?.full_name;
+  return {
+    authUserId: user.id,
+    first_name: typeof name === "string" ? name.slice(0, 120) : null,
+  };
 }
 
-function createHistoryDownloadToken(telegramUserId, kind, itemId) {
+function createHistoryDownloadToken(owner, kind, itemId) {
   const payload = Buffer.from(
     JSON.stringify({
       v: 1,
       exp: Math.floor(Date.now() / 1000) + HISTORY_DOWNLOAD_MAX_AGE_SECONDS,
-      user_id: String(telegramUserId),
+      user_id: owner.id,
+      web: owner.web,
       kind: kind === "custom" ? "custom" : "template",
       item_id: String(itemId),
     })
   ).toString("base64url");
   const signature = crypto
-    .createHmac("sha256", getBotToken())
+    .createHmac("sha256", getHistorySigningKey())
     .update(`history-download:${payload}`)
     .digest("base64url");
 
@@ -3942,7 +3993,7 @@ function verifyHistoryDownloadToken(token) {
   }
 
   const expectedSignature = crypto
-    .createHmac("sha256", getBotToken())
+    .createHmac("sha256", getHistorySigningKey())
     .update(`history-download:${payload}`)
     .digest("base64url");
 
@@ -3969,19 +4020,20 @@ function verifyHistoryDownloadToken(token) {
   return decoded;
 }
 
-async function upsertPlatformUser(telegramUser) {
-  const telegramUserId = String(telegramUser.id);
+async function upsertPlatformUser(identity) {
+  const web = Boolean(identity.authUserId);
+  const identityColumn = web ? "auth_user_id" : "telegram_user_id";
   const { data: user, error } = await supabase
     .from("app_users")
     .upsert(
       {
-        telegram_user_id: telegramUserId,
-        username: telegramUser.username || null,
-        first_name: telegramUser.first_name || null,
-        last_name: telegramUser.last_name || null,
+        [identityColumn]: String(web ? identity.authUserId : identity.id),
+        username: identity.username || null,
+        first_name: identity.first_name || null,
+        last_name: identity.last_name || null,
         updated_at: new Date().toISOString(),
       },
-      { onConflict: "telegram_user_id" }
+      { onConflict: identityColumn }
     )
     .select("id, telegram_user_id, username, first_name, last_name, balance_tokens")
     .single();
@@ -4003,7 +4055,7 @@ function getPublicTokenPackages() {
   }));
 }
 
-async function createTokenCheckout(telegramUser, packageId, legalAccepted) {
+async function createTokenCheckout(telegramUser, packageId, legalAccepted, language) {
   if (legalAccepted !== true) {
     throw createHttpError(
       "Подтвердите согласие с политикой конфиденциальности и публичной офертой",
@@ -4039,7 +4091,7 @@ async function createTokenCheckout(telegramUser, packageId, legalAccepted) {
     );
   }
 
-  const checkout = createRobokassaTokenPaymentUrl(payment);
+  const checkout = createRobokassaTokenPaymentUrl(payment, language);
   const { error: updateError } = await supabase
     .from("token_payments")
     .update({
@@ -4245,7 +4297,7 @@ async function handleRobokassaTokenResult(params, outSum, invId) {
     ? completionRows[0]
     : completionRows;
 
-  if (!completion?.already_processed) {
+  if (payment.telegram_user_id && !completion?.already_processed) {
     try {
       await sendTelegramMessage(
         payment.telegram_user_id,
@@ -4642,7 +4694,16 @@ async function createPaidPlatformOrder(
   requestedTemplateOptions
 ) {
   const user = await upsertPlatformUser(telegramUser);
-  const normalizedPhotoUrls = normalizeUploadedPhotoUrls(photoUrls);
+  let normalizedPhotoUrls;
+  if (telegramUser.authUserId) {
+    if (!Array.isArray(photoUrls) || photoUrls.length < 1 || photoUrls.length > 10) {
+      throw createHttpError("Add between 1 and 10 photos.", 400, "INVALID_PHOTOS");
+    }
+    normalizedPhotoUrls = photoUrls.map(value => validateWebUpload(value, telegramUser.authUserId));
+    await Promise.all(normalizedPhotoUrls.map(signWebUpload));
+  } else {
+    normalizedPhotoUrls = normalizeUploadedPhotoUrls(photoUrls);
+  }
   const normalizedSlug = String(templateSlug || "").trim();
   const { data: template, error: templateError } = await supabase
     .from("templates")
@@ -4720,6 +4781,7 @@ async function createPaidPlatformOrder(
   const now = new Date().toISOString();
   const { error: draftError } = await supabase.from("orders").insert({
     id: orderId,
+    ...(telegramUser.authUserId ? { app_user_id: user.id } : {}),
     telegram_user_id: user.telegram_user_id,
     template_slug: template.slug,
     original_photo_url: normalizedPhotoUrls[0],
@@ -4790,7 +4852,7 @@ async function createPaidPlatformOrder(
   };
 }
 
-async function normalizeGenjutsuImageUrls(imageUrls, model, telegramUserId) {
+async function normalizeGenjutsuImageUrls(imageUrls, model, telegramUserId, authUserId) {
   const urls = Array.isArray(imageUrls) ? imageUrls : [];
 
   if (urls.length < model.minImages || urls.length > model.maxImages) {
@@ -4805,9 +4867,13 @@ async function normalizeGenjutsuImageUrls(imageUrls, model, telegramUserId) {
   }
 
   const normalized = urls.map((url) =>
-    normalizeUploadedMediaUrl(url, "Изображение", telegramUserId)
+    authUserId
+      ? validateWebUpload(url, authUserId)
+      : normalizeUploadedMediaUrl(url, "Изображение", telegramUserId)
   );
-  const sizes = await Promise.all(normalized.map(getRemoteContentLength));
+  const sizes = await Promise.all(normalized.map(async url =>
+    getRemoteContentLength(authUserId ? await signWebUpload(url) : url)
+  ));
 
   if (sizes.some((size) => size && size > GENJUTSU_MAX_IMAGE_BYTES)) {
     throw createHttpError(
@@ -4867,17 +4933,23 @@ async function createPaidCustomGeneration(telegramUser, input) {
     );
   }
 
-  const videoUrl = input?.video_url
-    ? normalizeUploadedMediaUrl(
+  const videoReference = input?.video_url
+    ? telegramUser.authUserId
+      ? validateWebUpload(input.video_url, telegramUser.authUserId)
+      : normalizeUploadedMediaUrl(
         input.video_url,
         "Видео",
         user.telegram_user_id
       )
     : null;
+  const videoUrl = videoReference && telegramUser.authUserId
+    ? await signWebUpload(videoReference)
+    : videoReference;
   const imageUrls = await normalizeGenjutsuImageUrls(
     input?.image_urls,
     model,
-    user.telegram_user_id
+    user.telegram_user_id,
+    telegramUser.authUserId
   );
   const requiresVideo = !isSeedance || model.requiresVideo;
 
@@ -5005,7 +5077,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
     model_id: model.modelId,
     status: "failed",
     prompt: prompt || null,
-    video_url: videoUrl,
+    video_url: videoReference,
     image_urls: imageUrls,
     resolution,
     preset_id: presetId,
@@ -5085,15 +5157,26 @@ async function createPaidCustomGeneration(telegramUser, input) {
   };
 }
 
-async function getPlatformHistory(telegramUser) {
-  const telegramUserId = String(telegramUser.id);
+async function getPlatformOwner(identity) {
+  if (!identity.authUserId) return { id: String(identity.id), web: false };
+  const user = await upsertPlatformUser(identity);
+  return { id: user.id, web: true };
+}
+
+function historyOwnerColumn(owner, kind) {
+  if (!owner.web) return "telegram_user_id";
+  return kind === "custom" ? "user_id" : "app_user_id";
+}
+
+async function getPlatformHistory(identity) {
+  const owner = await getPlatformOwner(identity);
   const [ordersResult, customResult] = await Promise.all([
     supabase
       .from("orders")
       .select(
         "id, created_at, template_slug, status, paid, price_rub, original_photo_url, preview_image_url, preview_video_url, video_url"
       )
-      .eq("telegram_user_id", telegramUserId)
+      .eq(historyOwnerColumn(owner, "template"), owner.id)
       .order("created_at", { ascending: false })
       .limit(50),
     supabase
@@ -5101,7 +5184,7 @@ async function getPlatformHistory(telegramUser) {
       .select(
         "id, created_at, model_key, status, charged_tokens, image_urls, video_url, result_url"
       )
-      .eq("telegram_user_id", telegramUserId)
+      .eq(historyOwnerColumn(owner, "custom"), owner.id)
       .order("created_at", { ascending: false })
       .limit(50),
   ]);
@@ -5139,6 +5222,7 @@ async function getPlatformHistory(telegramUser) {
 
   const orders = (ordersResult.data || []).map((order) => ({
     ...order,
+    original_photo_url: owner.web ? null : order.original_photo_url,
     kind: "template",
     title:
       templateTitles.get(order.template_slug) ||
@@ -5157,7 +5241,7 @@ async function getPlatformHistory(telegramUser) {
     status: generation.status,
     paid: true,
     price_rub: generation.charged_tokens,
-    original_photo_url: Array.isArray(generation.image_urls)
+    original_photo_url: !owner.web && Array.isArray(generation.image_urls)
       ? generation.image_urls[0] || null
       : null,
     preview_image_url: null,
@@ -5170,15 +5254,16 @@ async function getPlatformHistory(telegramUser) {
     .slice(0, 50);
 }
 
-async function getOwnedHistoryVideo(userId, kind, itemId) {
+async function getOwnedHistoryVideo(owner, kind, itemId) {
   const table = kind === "custom" ? "custom_generations" : "orders";
   const videoColumn = kind === "custom" ? "result_url" : "video_url";
-  const { data, error } = await supabase
+  const query = supabase
     .from(table)
     .select(`id, status, telegram_user_id, ${videoColumn}`)
     .eq("id", String(itemId))
-    .eq("telegram_user_id", String(userId))
-    .maybeSingle();
+    .eq(historyOwnerColumn(owner, kind), owner.id);
+  if (kind !== "custom") query.eq("paid", true);
+  const { data, error } = await query.maybeSingle();
 
   if (error) {
     throw new Error(`History video lookup failed: ${error.message}`);
@@ -5204,7 +5289,7 @@ function publicRequestBaseUrl(req) {
 async function streamHistoryVideo(req, res, downloadToken) {
   const payload = verifyHistoryDownloadToken(downloadToken);
   const videoUrl = await getOwnedHistoryVideo(
-    payload.user_id,
+    { id: payload.user_id, web: payload.web === true },
     payload.kind,
     payload.item_id
   );
@@ -5276,7 +5361,10 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
 
     if (requestUrl.pathname === "/api/auth/browser-link" && req.method === "POST") {
       const body = await readJsonRequest(req);
-      const telegramUser = resolvePlatformTelegramUser(req, body);
+      const telegramUser = await resolvePlatformIdentity(req, body);
+      if (telegramUser.authUserId) {
+        throw createHttpError("This link is available for Telegram accounts only.", 403);
+      }
       const sessionToken = createWebSessionToken(telegramUser);
       sendJsonResponse(res, 200, {
         url: `${MINI_APP_URL}/#tg_session=${encodeURIComponent(sessionToken)}`,
@@ -5289,7 +5377,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
       sendJsonResponse(
         res,
         200,
-        await getPlatformAccount(resolvePlatformTelegramUser(req, body))
+        await getPlatformAccount(await resolvePlatformIdentity(req, body))
       );
       return true;
     }
@@ -5299,11 +5387,11 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
       req.method === "POST"
     ) {
       const body = await readJsonRequest(req);
-      const telegramUser = resolvePlatformTelegramUser(req, body);
+      const owner = await getPlatformOwner(await resolvePlatformIdentity(req, body));
       const kind = body.kind === "custom" ? "custom" : "template";
-      await getOwnedHistoryVideo(telegramUser.id, kind, body.item_id);
+      await getOwnedHistoryVideo(owner, kind, body.item_id);
       const token = createHistoryDownloadToken(
-        telegramUser.id,
+        owner,
         kind,
         body.item_id
       );
@@ -5328,7 +5416,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
       req.method === "POST"
     ) {
       const body = await readJsonRequest(req);
-      resolvePlatformTelegramUser(req, body);
+      await resolvePlatformIdentity(req, body);
       sendJsonResponse(res, 200, { presets: await getGenjutsuPresets() });
       return true;
     }
@@ -5336,7 +5424,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
     if (requestUrl.pathname === "/api/history" && req.method === "POST") {
       const body = await readJsonRequest(req);
       sendJsonResponse(res, 200, {
-        orders: await getPlatformHistory(resolvePlatformTelegramUser(req, body)),
+        orders: await getPlatformHistory(await resolvePlatformIdentity(req, body)),
       });
       return true;
     }
@@ -5347,7 +5435,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
         res,
         201,
         await createPaidPlatformOrder(
-          resolvePlatformTelegramUser(req, body),
+          await resolvePlatformIdentity(req, body),
           body.template_slug,
           body.photo_urls,
           body.resolution,
@@ -5365,7 +5453,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
       sendJsonResponse(
         res,
         201,
-        await createPaidCustomGeneration(resolvePlatformTelegramUser(req, body), body)
+        await createPaidCustomGeneration(await resolvePlatformIdentity(req, body), body)
       );
       return true;
     }
@@ -5379,9 +5467,10 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
         res,
         200,
         await createTokenCheckout(
-          resolvePlatformTelegramUser(req, body),
+          await resolvePlatformIdentity(req, body),
           body.package_id,
-          body.legal_accepted
+          body.legal_accepted,
+          body.language
         )
       );
       return true;

@@ -168,6 +168,7 @@
     let websiteSession=null;
     let platformUserId=null;
     let accountEmail="";
+    let accountLoad=null;
     const FALLBACK=["https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=900&q=82","https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=900&q=82","https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=900&q=82","https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=82","https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?auto=format&fit=crop&w=900&q=82","https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=82"];
     const STUDIO_VIDEO_VARIANTS={horizontal:{label:"Горизонтальный",aspect_ratio:"16:9",duration:23,source_video_url:"./assets/templates/rap-in-studio-source.mp4"},vertical:{label:"Вертикальный",aspect_ratio:"9:16",duration:23,source_video_url:"./assets/templates/rap-in-studio-source-vertical.mp4"}};
     const DEFAULT_TEMPLATES=[
@@ -470,14 +471,19 @@
     const identityKey=()=>telegramInitData||webSessionToken||activeWebsiteSession()?.user.id||"";
     const websiteAuth=createWebsiteAuth({
       auth:db.auth,openModal,closeModal,
+      loadProviders:async()=>{
+        const response=await fetch(`${SUPABASE_URL}/auth/v1/settings`,{headers:{apikey:SUPABASE_KEY},signal:AbortSignal.timeout(6000)});
+        if(!response.ok)throw new Error("Auth settings unavailable");
+        return response.json();
+      },
       telegramSignIn:showTelegramLogin,
-      onSession(session){
+      async onSession(session){
         const previous=identityKey();
         websiteSession=session;
         if(!telegramInitData&&!webSessionToken&&previous!==identityKey()){
           clearAccount();
           accountEmail=session?.user.email||"";
-          if(session){loadAccount();if(state.view==="history")loadHistory();if(customModel()?.restyle)loadGenjutsuPresets()}
+          if(session){await loadAccount();if(state.view==="history")loadHistory();if(customModel()?.restyle)loadGenjutsuPresets()}
         }
         applyUser();
       },
@@ -520,7 +526,26 @@
       document.getElementById("cancelPackage").onclick=closeModal;
       refreshPaymentPrices();loadPaymentRates();
     }
-    async function loadAccount(){if(!hasAuth())return state.balance;const requestUser=identityKey();try{const account=await apiRequest("/api/account",{method:"POST",body:{init_data:telegramInitData}});if(requestUser===identityKey())applyAccount(account);return state.balance}catch(error){console.error("LOAD ACCOUNT ERROR:",error);return state.balance}}
+    async function loadAccount(){
+      if(!hasAuth())return state.balance;
+      const requestUser=identityKey();
+      if(accountLoad?.identity===requestUser)return accountLoad.promise;
+      const pending={identity:requestUser};
+      accountLoad=pending;
+      pending.promise=(async()=>{
+        try{
+          const account=await apiRequest("/api/account",{method:"POST",body:{init_data:telegramInitData}});
+          if(!account?.user?.id)throw new Error("Invalid account response");
+          if(requestUser===identityKey())applyAccount(account);
+          return state.balance;
+        }catch(error){
+          console.error("LOAD ACCOUNT ERROR:",error);
+          if(requestUser===identityKey())toast("Не удалось загрузить профиль. Попробуйте ещё раз или обратитесь в поддержку.");
+          return state.balance;
+        }finally{if(accountLoad===pending)accountLoad=null}
+      })();
+      return pending.promise;
+    }
     function applyUser(){
       const name=[tgUser?.first_name,tgUser?.last_name].filter(Boolean).join(" ")||accountEmail||"Гость";
       const initial=(name==="Гость"?"R":name[0]).toUpperCase();
