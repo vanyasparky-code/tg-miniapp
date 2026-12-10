@@ -51,6 +51,20 @@ test("Supabase identity is verified by Auth, not taken from the request body", a
   assert.equal(identity.first_name, "Test User");
 });
 
+test("production domains can access the API without allowing unrelated origins", () => {
+  const { context } = workerFixture();
+  for (const origin of ["https://redaktop.pro", "https://www.redaktop.pro", "https://tg-miniapp-liart.vercel.app"]) {
+    assert.equal(context.isAllowedFrontendOrigin(origin), true);
+    const headers = {};
+    context.applyCorsHeaders({ headers: { origin } }, { setHeader: (name, value) => { headers[name] = value; } });
+    assert.equal(headers["Access-Control-Allow-Origin"], origin);
+  }
+  assert.equal(context.isAllowedFrontendOrigin("https://redaktop.pro.example.com"), false);
+  context.process.env.FRONTEND_ORIGINS = "https://configured.example";
+  assert.equal(context.isAllowedFrontendOrigin("https://configured.example"), true);
+  assert.equal(context.isAllowedFrontendOrigin("https://redaktop.pro"), false);
+});
+
 test("invalid Supabase sessions cannot access a profile", async () => {
   const { context, database } = workerFixture();
   database.auth.getUser = async () => ({ data: { user: null }, error: new Error("Invalid token") });

@@ -4441,7 +4441,8 @@ function parseRequestParams(req, body) {
 
 function getAllowedFrontendOrigins() {
   const configuredOrigins = String(
-    process.env.FRONTEND_ORIGINS || "https://tg-miniapp-liart.vercel.app"
+    process.env.FRONTEND_ORIGINS ||
+      "https://redaktop.pro,https://www.redaktop.pro,https://tg-miniapp-liart.vercel.app"
   )
     .split(",")
     .map((origin) => origin.trim())
