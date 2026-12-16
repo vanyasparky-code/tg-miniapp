@@ -6,7 +6,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 
-function workerFixture(authUser = { id: "auth-a", user_metadata: {} }) {
+function workerFixture(authUser = { id: "auth-a", user_metadata: {} }, env = {}) {
   const rows = new Map();
   const queries = [];
   const database = {
@@ -32,7 +32,7 @@ function workerFixture(authUser = { id: "auth-a", user_metadata: {} }) {
   };
   const context = vm.createContext({
     require(name) { return name === "@supabase/supabase-js" ? { createClient: () => database } : require(name); },
-    process: { env: { BOT_TOKEN: "unit-test-only", SUPABASE_URL: "https://example.invalid" } },
+    process: { env: { BOT_TOKEN: "unit-test-only", SUPABASE_URL: "https://example.invalid", ...env } },
     Buffer, URL, console, setTimeout, clearTimeout,
   });
   const source = fs.readFileSync(path.join(root, "worker.js"), "utf8");
@@ -40,6 +40,35 @@ function workerFixture(authUser = { id: "auth-a", user_metadata: {} }) {
   vm.runInContext(source.replace(/\nstartWorker\(\);\s*$/, ""), context);
   return { context, rows, queries, database };
 }
+
+test("catalog preview skips background jobs and rejects writes and payment callbacks", async () => {
+  const { context } = workerFixture(undefined, { REDAKTOP_CATALOG_PREVIEW: "true" });
+  let started = 0;
+  context.startHttpServer = () => { started++; };
+  await context.startWorker();
+  assert.equal(started, 1);
+  for (const [method, url, expected] of [
+    ["GET", "/health", 200], ["POST", "/api/orders", 403],
+    ["GET", "/robokassa-result", 403], ["POST", "/api/catalog", 403],
+  ]) {
+    const res = { setHeader() {}, end() {} };
+    await context.handleHttpRequest({ method, url, headers: {} }, res);
+    assert.equal(res.statusCode, expected);
+  }
+});
+
+test("account QA permits the profile route but never starts background processing", async () => {
+  const { context } = workerFixture(undefined, { REDAKTOP_ACCOUNT_QA: "true" });
+  let started = 0;
+  context.startHttpServer = () => { started++; };
+  await context.startWorker();
+  assert.equal(started, 1);
+  for (const url of ["/api/token-checkout", "/api/orders", "/api/custom-generations", "/robokassa-result"]) {
+    const res = { setHeader() {}, end() {} };
+    await context.handleHttpRequest({ method: "POST", url, headers: {} }, res);
+    assert.equal(res.statusCode, 403);
+  }
+});
 
 test("Supabase identity is verified by Auth, not taken from the request body", async () => {
   const { context } = workerFixture({ id: "verified-user", user_metadata: { full_name: "Test User" } });
@@ -49,6 +78,30 @@ test("Supabase identity is verified by Auth, not taken from the request body", a
   );
   assert.equal(identity.authUserId, "verified-user");
   assert.equal(identity.first_name, "Test User");
+});
+
+test("Telegram upload authorizes only a server-generated path for the verified user", async () => {
+  const { context, database } = workerFixture();
+  const signed = [];
+  database.storage = {
+    from(bucket) {
+      assert.equal(bucket, "media");
+      return {
+        async createSignedUploadUrl(path) {
+          signed.push(path);
+          return { data: { token: "test-signature" }, error: null };
+        },
+      };
+    },
+  };
+  await assert.rejects(context.createTelegramUpload({ authUserId: "web-a" }, "image/png", 100), { statusCode: 403 });
+  await assert.rejects(context.createTelegramUpload({ id: "1/other" }, "image/png", 100), { statusCode: 403 });
+  await assert.rejects(context.createTelegramUpload({ id: 123 }, "text/html", 100), { statusCode: 400 });
+  await assert.rejects(context.createTelegramUpload({ id: 123 }, "image/png", 201 * 1024 * 1024), { statusCode: 400 });
+  const ticket = await context.createTelegramUpload({ id: 123 }, "image/png", 100);
+  assert.match(ticket.path, /^uploads\/123\/[0-9a-f-]{36}\.png$/);
+  assert.equal(ticket.token, "test-signature");
+  assert.deepEqual(signed, [ticket.path]);
 });
 
 test("production domains can access the API without allowing unrelated origins", () => {

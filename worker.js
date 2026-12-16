@@ -185,7 +185,9 @@ const SEEDANCE_ASPECT_RATIOS = Object.freeze([
 ]);
 const POPSTAR_SOURCE_DURATION_SECONDS = 30;
 const POPSTAR_OUTPUT_DURATION_SECONDS = POPSTAR_SOURCE_DURATION_SECONDS;
-const MINI_APP_URL = "https://tg-miniapp-liart.vercel.app";
+const MINI_APP_URL = process.env.MINI_APP_URL || "https://tg-miniapp-liart.vercel.app";
+const catalogPreview = process.env.REDAKTOP_CATALOG_PREVIEW === "true";
+const accountQa = process.env.REDAKTOP_ACCOUNT_QA === "true";
 const TEMPLATE_AUDIO_TRACKS = Object.freeze({
   popstar: `${MINI_APP_URL}/assets/templates/popstar-audio.mp3`,
 });
@@ -3575,6 +3577,26 @@ function validateWebUpload(value, authUserId) {
   return `${folder}/${filename}`;
 }
 
+async function createTelegramUpload(identity, contentType, size) {
+  const extensions = {
+    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+    "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm",
+  };
+  if (identity.authUserId || !/^\d+$/.test(String(identity.id || ""))) {
+    throw createHttpError("A Telegram session is required.", 403, "AUTH_REQUIRED");
+  }
+  if (!Object.hasOwn(extensions, contentType) || !Number.isSafeInteger(size) ||
+      size < 1 || size > 200 * 1024 * 1024) {
+    throw createHttpError("Unsupported file type or size.", 400, "INVALID_UPLOAD");
+  }
+  const objectName = `uploads/${identity.id}/${crypto.randomUUID()}.${extensions[contentType]}`;
+  const { data, error } = await supabase.storage.from("media").createSignedUploadUrl(objectName);
+  if (error || !data?.token) {
+    throw createHttpError("Unable to authorize the upload.", 502, "UPLOAD_UNAVAILABLE");
+  }
+  return { path: objectName, token: data.token };
+}
+
 async function signWebUpload(path) {
   const { data, error } = await supabase.storage.from("web-uploads").createSignedUrl(path, 3600);
   if (error || !data?.signedUrl) {
@@ -5383,6 +5405,14 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
       return true;
     }
 
+    if (requestUrl.pathname === "/api/uploads/telegram" && req.method === "POST") {
+      const body = await readJsonRequest(req);
+      sendJsonResponse(res, 200, await createTelegramUpload(
+        await resolvePlatformIdentity(req, body), body.content_type, body.size
+      ));
+      return true;
+    }
+
     if (
       requestUrl.pathname === "/api/history-download" &&
       req.method === "POST"
@@ -5503,6 +5533,17 @@ function sendHttpResponse(res, statusCode, body) {
 async function handleHttpRequest(req, res) {
   const requestUrl = new URL(req.url, `http://${req.headers.host || "localhost"}`);
 
+  if (accountQa && !(req.method === "POST" && requestUrl.pathname === "/api/account") &&
+      !(req.method === "GET" && requestUrl.pathname === "/health")) {
+    sendHttpResponse(res, 403, "Account QA only");
+    return;
+  }
+
+  if (catalogPreview && (req.method !== "GET" || !["/health", "/api/catalog"].includes(requestUrl.pathname))) {
+    sendHttpResponse(res, 403, "Read-only preview");
+    return;
+  }
+
   if (await handlePlatformApiRequest(req, res, requestUrl)) {
     return;
   }
@@ -5563,6 +5604,11 @@ async function ensureBuiltInTemplates() {
 }
 
 async function startWorker() {
+  if (catalogPreview || accountQa) {
+    startHttpServer();
+    return;
+  }
+
   console.log("Higgsfield worker started");
 
   if (process.env.HIGGSFIELD_DEBUG_MODELS === "true") {
