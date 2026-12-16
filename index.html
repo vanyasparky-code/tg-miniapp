@@ -159,8 +159,8 @@
   <script src="./web-auth.js"></script>
   <script src="./assets/composer.js"></script>
   <script>
-    const SUPABASE_URL="https://wkgvsajgiqziotuenkrj.supabase.co";
-    const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndrZ3ZzYWpnaXF6aW90dWVua3JqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc4OTQyMjIsImV4cCI6MjA5MzQ3MDIyMn0.MsfW_3sWIcKT934By281v0mHohZTS_W1eyRBE-Jm57w";
+    const SUPABASE_URL="https://supabase-ru.redaktop.pro";
+    const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk3MzM3NjA2LCJleHAiOjE5NTUwMTc2MDZ9.wDCFaWqfiIzSgSa2IZuRurr8HnGdIbzucfctVWuZf98";
     const API_BASE_URL="https://tg-miniapp-production-2844.up.railway.app";
     const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{flowType:"pkce"}});
     const telegramApp=window.Telegram?.WebApp;
@@ -365,7 +365,7 @@
     }
     function renderFiles(){const grid=document.getElementById("fileGrid"),required=requiredTemplatePhotos(),rules=activeTemplatePhotoRules();if(!state.files.length){grid.innerHTML="";document.getElementById("uploadTitle").textContent=`Добавьте ${required} фото`;document.getElementById("uploadCaption").textContent=required>1?"Порядок фотографий важен":"JPG, PNG или WEBP";return}document.getElementById("uploadTitle").textContent=`Загружено ${state.files.length} из ${required}`;document.getElementById("uploadCaption").textContent=state.files.length===required?"Все фотографии готовы":"Добавьте недостающие фотографии";grid.innerHTML=state.files.slice(0,required).map((file,i)=>`<div class="file-preview"><img src="${URL.createObjectURL(file)}" alt="Фото ${i+1}"/><span class="file-role">${i+1}. ${esc(rules[i]||`Фото ${i+1}`)}</span><button class="file-remove" type="button" data-remove-file="${i}" aria-label="Удалить фото ${i+1}"><i data-lucide="x"></i></button></div>`).join("");icons()}
     function removeFile(index){state.files=state.files.filter((_,i)=>i!==Number(index));document.getElementById("photoInput").value="";renderFiles()}
-    function uploadLargeFile(file,objectName,bucket,accessToken){return new Promise((resolve,reject)=>{if(!window.tus?.Upload){reject(new Error("Модуль загрузки видео не загрузился"));return}const upload=new window.tus.Upload(file,{endpoint:`${SUPABASE_URL}/storage/v1/upload/resumable`,retryDelays:[0,3000,5000,10000,20000],headers:{authorization:`Bearer ${accessToken}`,apikey:SUPABASE_KEY},uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,metadata:{bucketName:bucket,objectName,contentType:file.type||"application/octet-stream",cacheControl:"3600"},onError:reject,onSuccess:()=>resolve()});upload.start()})}
+    function uploadLargeFile(file,objectName,bucket,accessToken,signature){return new Promise((resolve,reject)=>{if(!window.tus?.Upload){reject(new Error("Модуль загрузки видео не загрузился"));return}const upload=new window.tus.Upload(file,{endpoint:`${SUPABASE_URL}/storage/v1/upload/resumable${signature?"/sign":""}`,retryDelays:[0,3000,5000,10000,20000],headers:{authorization:`Bearer ${accessToken}`,apikey:SUPABASE_KEY,...(signature?{"x-signature":signature}:{})},uploadDataDuringCreation:true,removeFingerprintOnSuccess:true,chunkSize:6*1024*1024,metadata:{bucketName:bucket,objectName,contentType:file.type||"application/octet-stream",cacheControl:"3600"},onError:reject,onSuccess:()=>resolve()});upload.start()})}
     async function uploadPhotos(files){
       const session=activeWebsiteSession()?(await db.auth.getSession()).data.session:null;
       if(activeWebsiteSession()&&!session)throw new Error("Сессия истекла. Войдите снова.");
@@ -374,9 +374,14 @@
         const safe=file.name.replace(/[^\w.-]+/g,"_").slice(-180);
         const unique=window.crypto?.randomUUID?.()||`${Date.now()}_${index}`;
         const key=`${unique}_${safe}`;
-        const path=session?`${session.user.id}/${key}`:`uploads/${telegramUserId}/${key}`;
-        if(file.size>6*1024*1024)await uploadLargeFile(file,path,bucket,session?.access_token||SUPABASE_KEY);
-        else{const{error}=await storage.upload(path,file,{contentType:file.type||undefined});if(error)throw error}
+        const signed=session?null:await apiRequest("/api/uploads/telegram",{method:"POST",body:{init_data:telegramInitData,content_type:file.type,size:file.size}});
+        const path=session?`${session.user.id}/${key}`:signed.path;
+        if(file.size>6*1024*1024)await uploadLargeFile(file,path,bucket,session?.access_token||SUPABASE_KEY,signed?.token);
+        else{
+          const options={contentType:file.type||undefined};
+          const{error}=signed?await storage.uploadToSignedUrl(path,signed.token,file,options):await storage.upload(path,file,options);
+          if(error)throw error;
+        }
         urls.push(session?path:storage.getPublicUrl(path).data.publicUrl);
       }
       return urls;
