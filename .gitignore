@@ -1,5 +1,7 @@
 node_modules
 .social.env
+.admin.env
+public-site/
 .DS_Store
 test.jpg
 test.png

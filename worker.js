@@ -9,6 +9,7 @@ const { Readable } = require("stream");
 const ffmpegPath = require("ffmpeg-static");
 const ffprobePath = require("ffprobe-static").path;
 const sharp = require("sharp");
+const { checkBody, starsMatch, exactAmount, checkImage } = require("./guards.cjs");
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -224,9 +225,6 @@ function getTemplateRequiredPhotoCount(template, templateOptions = {}) {
 const TEMPLATE_GENERATION_VIDEO_OVERRIDES = Object.freeze({
   rap_in_car: `${MINI_APP_URL}/assets/templates/rap-in-car-generation.mp4`,
 });
-const TEMPLATE_TOKEN_PRICE_OVERRIDES = Object.freeze({
-  tektonik: Object.freeze({ "480p": 1 }),
-});
 const RAP_IN_STUDIO_VIDEO_VARIANTS = Object.freeze({
   horizontal: Object.freeze({
     label: "Горизонтальный",
@@ -370,7 +368,7 @@ const BUILT_IN_TEMPLATE_ROWS = Object.freeze([
     description: "Повторите энергичный танец вдвоём на большой сцене.",
     video_prompt: TEKTONIK_PROMPT,
     photo_prompt: "",
-    price_rub: 1,
+    price_rub: 525,
     is_active: true,
     cover_url: `${MINI_APP_URL}/assets/templates/tektonik-cover.jpg`,
     preview_video_url: `${MINI_APP_URL}/assets/templates/tektonik-preview.mp4`,
@@ -1706,7 +1704,7 @@ function robokassaHashHex(value, hashAlgorithm) {
 }
 
 function formatRobokassaOutSum(priceRub) {
-  const amount = Number(priceRub || 299);
+  const amount = Number(priceRub);
 
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error(`Invalid Robokassa amount: ${priceRub}`);
@@ -1735,7 +1733,7 @@ function createRobokassaPaymentUrl(order) {
   const { merchantLogin, password1, hashAlgorithm, isTest } =
     getRobokassaConfig();
   const outSum = formatRobokassaOutSum(order.price_rub);
-  const invId = createRobokassaInvoiceId(order.id);
+  const invId = String(order.robokassa_inv_id || crypto.randomInt(100000000,1000000000));
   const shpParams = {
     Shp_orderId: String(order.id),
   };
@@ -1814,6 +1812,11 @@ function createRobokassaTokenPaymentUrl(payment, language) {
 
 async function sendRobokassaPaymentLink(chatId, order) {
   const paymentUrl = createRobokassaPaymentUrl(order);
+  const {data: issued,error} = await supabase.from("orders")
+    .update({robokassa_inv_id:new URL(paymentUrl).searchParams.get("InvId")})
+    .eq("id",order.id).eq("paid",false).eq("telegram_user_id",chatId)
+    .select("id").maybeSingle();
+  if(error || !issued) throw new Error("Cannot issue invoice");
 
   await telegramApi("sendMessage", {
     chat_id: chatId,
@@ -1927,7 +1930,7 @@ async function handleOfferOkCallback(callbackQuery) {
   const { data: order, error } = await supabase
     .from("orders")
     .select(
-      "id, status, paid, video_url, telegram_user_id, price_rub"
+      "id, status, paid, video_url, telegram_user_id, price_rub, robokassa_inv_id"
     )
     .eq("id", orderId)
     .single();
@@ -2079,7 +2082,7 @@ async function handlePreCheckoutQuery(preCheckoutQuery) {
 
   const { data: order, error } = await supabase
     .from("orders")
-    .select("id, status, paid, telegram_user_id")
+    .select("id, status, paid, telegram_user_id, price_stars")
     .eq("id", orderId)
     .single();
 
@@ -2101,7 +2104,7 @@ async function handlePreCheckoutQuery(preCheckoutQuery) {
     return;
   }
 
-  if (order.status !== "video_ready_locked") {
+  if (!starsMatch(order, preCheckoutQuery)) {
     await telegramApi("answerPreCheckoutQuery", {
       pre_checkout_query_id: preCheckoutQuery.id,
       ok: false,
@@ -2139,7 +2142,7 @@ async function handleSuccessfulPayment(message) {
 
   const { data: order, error } = await supabase
     .from("orders")
-    .select("id, video_url, telegram_user_id")
+    .select("id, video_url, telegram_user_id, price_stars, paid, status")
     .eq("id", orderId)
     .single();
 
@@ -2151,7 +2154,9 @@ async function handleSuccessfulPayment(message) {
     return;
   }
 
-  await supabase
+  if (!starsMatch(order,payment) || !payment.telegram_payment_charge_id ||
+      String(order.telegram_user_id)!==String(message.from?.id) || String(chatId)!==String(message.from?.id)) return;
+  const {data:credited,error:paymentError}=await supabase
     .from("orders")
     .update({
       paid: true,
@@ -2159,7 +2164,9 @@ async function handleSuccessfulPayment(message) {
       telegram_payment_charge_id: payment.telegram_payment_charge_id,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", orderId);
+    .eq("id", orderId).eq("paid",false).eq("status","video_ready_locked")
+    .eq("price_stars",payment.total_amount).eq("telegram_user_id",chatId).select("id").maybeSingle();
+  if(paymentError || !credited)return;
 
   await sendTelegramVideo(chatId, order.video_url);
 }
@@ -3558,7 +3565,8 @@ function normalizeUploadedMediaUrl(value, label, telegramUserId) {
     String(telegramUserId)
   )}/`;
 
-  if (!normalized.startsWith(expectedPrefix)) {
+  if (!/^\d+$/.test(String(telegramUserId)) || !normalized.startsWith(expectedPrefix) ||
+      !/^[a-f0-9-]{36}\.(jpg|png|webp|mp4|mov|webm)$/.test(normalized.slice(expectedPrefix.length))) {
     throw createHttpError(
       `${label} должен быть загружен через REDAKTOP`,
       400,
@@ -3629,6 +3637,8 @@ async function probeVideoUrl(url) {
 
   try {
     stdout = await runCommand(ffprobePath, [
+      "-protocol_whitelist", "https,tls,tcp",
+      "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm",
       "-v",
       "error",
       "-show_entries",
@@ -3973,6 +3983,7 @@ async function resolvePlatformIdentity(req, body = {}) {
   }
 
   const token = getBearerToken(req);
+  if(!token) throw createHttpError("Sign in required",401,"AUTH_REQUIRED");
   if (token.split(".").length !== 3) return verifyWebSessionToken(token);
 
   const { data, error } = await supabase.auth.getUser(token);
@@ -4085,7 +4096,7 @@ async function createTokenCheckout(telegramUser, packageId, legalAccepted, langu
     );
   }
 
-  const tokenPackage = TOKEN_PACKAGES[packageId];
+  const tokenPackage = typeof packageId==="string" && Object.hasOwn(TOKEN_PACKAGES,packageId) && TOKEN_PACKAGES[packageId];
 
   if (!tokenPackage) {
     throw createHttpError(`Unknown token package: ${packageId}`, 400);
@@ -4221,12 +4232,10 @@ function assertRobokassaSignature(params) {
 }
 
 function assertRobokassaAmount(outSum, order) {
-  const paidAmount = Number(outSum);
   const expectedAmount = Number(formatRobokassaOutSum(order.price_rub));
 
   if (
-    !Number.isFinite(paidAmount) ||
-    Math.abs(paidAmount - expectedAmount) > 0.01
+    !exactAmount(outSum,expectedAmount)
   ) {
     const error = new Error(
       `Robokassa amount mismatch for order ${order.id}: ${outSum}`
@@ -4237,12 +4246,10 @@ function assertRobokassaAmount(outSum, order) {
 }
 
 function assertRobokassaTokenAmount(outSum, payment) {
-  const paidAmount = Number(outSum);
   const expectedAmount = Number(formatRobokassaOutSum(payment.amount_rub));
 
   if (
-    !Number.isFinite(paidAmount) ||
-    Math.abs(paidAmount - expectedAmount) > 0.01
+    !exactAmount(outSum,expectedAmount)
   ) {
     const error = new Error(
       `Robokassa amount mismatch for token payment ${payment.id}: ${outSum}`
@@ -4364,7 +4371,7 @@ async function handleRobokassaResult(params) {
 
   const { data: order, error } = await supabase
     .from("orders")
-    .select("id, paid, video_url, telegram_user_id, price_rub")
+    .select("id, paid, video_url, telegram_user_id, price_rub, robokassa_inv_id, offer_accepted, status")
     .eq("id", orderId)
     .single();
 
@@ -4375,6 +4382,11 @@ async function handleRobokassaResult(params) {
   }
 
   assertRobokassaAmount(outSum, order);
+  // Previously issued order links used a timestamp and order-specific suffix.
+  const legacy = order.robokassa_inv_id == null && order.offer_accepted &&
+    /^\d{18}$/.test(invId) && invId.endsWith(createRobokassaInvoiceId(order.id).slice(-5));
+  if (!legacy && String(order.robokassa_inv_id)!==invId) throw createHttpError("Invoice mismatch",400);
+  if (!order.paid && order.status!=="video_ready_locked") throw createHttpError("Invalid order state",400);
 
   if (!order.video_url) {
     throw new Error(`Paid Robokassa order has no video_url: ${order.id}`);
@@ -4390,7 +4402,7 @@ async function handleRobokassaResult(params) {
   }
 
   const now = new Date().toISOString();
-  const { error: updateError } = await supabase
+  const update = supabase
     .from("orders")
     .update({
       paid: true,
@@ -4398,7 +4410,11 @@ async function handleRobokassaResult(params) {
       paid_at: now,
       updated_at: now,
     })
-    .eq("id", order.id);
+    .eq("id", order.id).eq("paid",false).eq("status","video_ready_locked")
+    .eq("price_rub",order.price_rub);
+  const {data:credited,error:updateError}=await (legacy?update.is("robokassa_inv_id",null):update.eq("robokassa_inv_id",invId))
+    .select("id").maybeSingle();
+  if(!updateError && !credited)throw createHttpError("Invoice state changed",409);
 
   if (updateError) {
     throw new Error(`Robokassa order update failed: ${updateError.message}`);
@@ -4511,7 +4527,7 @@ async function readJsonRequest(req) {
   }
 
   try {
-    return JSON.parse(body);
+    return checkBody(JSON.parse(body));
   } catch (error) {
     throw createHttpError("Invalid JSON body", 400);
   }
@@ -4564,12 +4580,6 @@ async function getPlatformCatalog() {
     throw new Error(`Template catalog failed: ${error.message}`);
   }
 
-  const genjutsuCostRubPerSecond = Object.fromEntries(
-    Object.entries(GENJUTSU_RATES_USD).map(([resolution, rate]) => [
-      resolution,
-      rate * GENJUTSU_USD_RUB_RATE,
-    ])
-  );
   const publicTemplates = (templates || []).map((template) => {
     const publicTemplate = sanitizeTemplateForCatalog(template);
 
@@ -4578,7 +4588,6 @@ async function getPlatformCatalog() {
       template.generation_mode === "seedance_2_5_edit_template"
     ) {
       publicTemplate.resolution = "480p";
-      publicTemplate.price_rub = getTemplateTokenPrice(template, "480p");
       publicTemplate.price_tokens_by_resolution = Object.fromEntries(
         (template.available_resolutions || ["480p", "720p", "1080p"]).map(
           (resolution) => [
@@ -4599,26 +4608,6 @@ async function getPlatformCatalog() {
   return {
     templates: publicTemplates,
     token_packages: getPublicTokenPackages(),
-    pricing: {
-      currency: "RUB",
-      token_value_rub: TOKEN_VALUE_RUB,
-      minimum_effective_token_value_rub: MIN_EFFECTIVE_TOKEN_VALUE_RUB,
-      profit_rub_per_generation: GENERATION_PROFIT_RUB,
-      rounding: "ceil_to_token",
-      genjutsu: {
-        cost_rub_per_second: genjutsuCostRubPerSecond,
-        duration_rounding: "ceil_after_trim_to_30_seconds",
-      },
-      seedance: {
-        usd_rub_rate: SEEDANCE_USD_RUB_RATE,
-        token_value_rub: TOKEN_VALUE_RUB,
-        profit_rub_per_generation: GENERATION_PROFIT_RUB,
-        fps: SEEDANCE_FPS,
-        resolution_short_edge: SEEDANCE_RESOLUTION_SHORT_EDGE,
-        rates_usd_per_1000_video_tokens:
-          SEEDANCE_RATES_USD_PER_1000_TOKENS,
-      },
-    },
   };
 }
 
@@ -4642,14 +4631,6 @@ function getTemplateTokenPrice(
   resolution = "480p",
   templateOptions = {}
 ) {
-  const overriddenPrice = Number(
-    TEMPLATE_TOKEN_PRICE_OVERRIDES[template?.slug]?.[resolution]
-  );
-
-  if (Number.isFinite(overriddenPrice) && overriddenPrice > 0) {
-    return Math.ceil(overriddenPrice);
-  }
-
   if (template?.generation_mode === "seedance_2_5_edit_template") {
     return calculateSeedancePricing({
       version: "2.5",
@@ -4723,9 +4704,9 @@ async function createPaidPlatformOrder(
       throw createHttpError("Add between 1 and 10 photos.", 400, "INVALID_PHOTOS");
     }
     normalizedPhotoUrls = photoUrls.map(value => validateWebUpload(value, telegramUser.authUserId));
-    await Promise.all(normalizedPhotoUrls.map(signWebUpload));
   } else {
-    normalizedPhotoUrls = normalizeUploadedPhotoUrls(photoUrls);
+    normalizedPhotoUrls = normalizeUploadedPhotoUrls(photoUrls).map(url=>
+      normalizeUploadedMediaUrl(url,"Фото",telegramUser.id));
   }
   const normalizedSlug = String(templateSlug || "").trim();
   const { data: template, error: templateError } = await supabase
@@ -4791,6 +4772,7 @@ async function createPaidPlatformOrder(
   );
   const currentBalance = Number(user.balance_tokens || 0);
 
+  if (!Number.isSafeInteger(priceTokens)||priceTokens<=0) throw createHttpError("Invalid price",400);
   if (currentBalance < priceTokens) {
     throw createHttpError(
       `Недостаточно токенов: нужно ${priceTokens}, на балансе ${currentBalance}`,
@@ -4800,6 +4782,9 @@ async function createPaidPlatformOrder(
     );
   }
 
+  for(const path of normalizedPhotoUrls){
+    await checkImage(telegramUser.authUserId ? await signWebUpload(path) : path,GENJUTSU_MAX_IMAGE_BYTES,sharp);
+  }
   const orderId = crypto.randomUUID();
   const now = new Date().toISOString();
   const { error: draftError } = await supabase.from("orders").insert({
@@ -4894,16 +4879,8 @@ async function normalizeGenjutsuImageUrls(imageUrls, model, telegramUserId, auth
       ? validateWebUpload(url, authUserId)
       : normalizeUploadedMediaUrl(url, "Изображение", telegramUserId)
   );
-  const sizes = await Promise.all(normalized.map(async url =>
-    getRemoteContentLength(authUserId ? await signWebUpload(url) : url)
-  ));
-
-  if (sizes.some((size) => size && size > GENJUTSU_MAX_IMAGE_BYTES)) {
-    throw createHttpError(
-      "Размер каждого изображения не должен превышать 64 МБ",
-      400,
-      "IMAGE_TOO_LARGE"
-    );
+  for(const path of normalized){
+    await checkImage(authUserId ? await signWebUpload(path) : path,GENJUTSU_MAX_IMAGE_BYTES,sharp);
   }
 
   return normalized;
@@ -4912,7 +4889,7 @@ async function normalizeGenjutsuImageUrls(imageUrls, model, telegramUserId, auth
 async function createPaidCustomGeneration(telegramUser, input) {
   const user = await upsertPlatformUser(telegramUser);
   const modelKey = String(input?.model_key || "").trim();
-  const model = CUSTOM_VIDEO_MODELS[modelKey];
+  const model = Object.hasOwn(CUSTOM_VIDEO_MODELS,modelKey) && CUSTOM_VIDEO_MODELS[modelKey];
 
   if (!model) {
     throw createHttpError(
@@ -5022,7 +4999,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
     }
   }
 
-  const requestedDuration = Number(input?.duration || 5);
+  const requestedDuration = Number(input?.duration ?? 5);
   const duration = model.workflow === "seedance_edit"
     ? Math.max(
         SEEDANCE_DURATION_MIN,
@@ -5078,6 +5055,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
     : pricing.billedSeconds;
   const currentBalance = Number(user.balance_tokens || 0);
 
+  if(!Number.isSafeInteger(pricing.priceTokens)||pricing.priceTokens<=0)throw createHttpError("Invalid price",400);
   if (currentBalance < pricing.priceTokens) {
     throw createHttpError(
       `Недостаточно токенов: нужно ${pricing.priceTokens}, на балансе ${currentBalance}`,
@@ -5302,11 +5280,7 @@ async function getOwnedHistoryVideo(owner, kind, itemId) {
 }
 
 function publicRequestBaseUrl(req) {
-  const protocol = String(req.headers["x-forwarded-proto"] || "https")
-    .split(",")[0]
-    .trim();
-  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "");
-  return `${protocol}://${host}`;
+  return "https://tg-miniapp-production-2844.up.railway.app";
 }
 
 async function streamHistoryVideo(req, res, downloadToken) {
@@ -5347,12 +5321,28 @@ async function streamHistoryVideo(req, res, downloadToken) {
   });
 }
 
+const accountRequests = new Map();
+async function writeIdentity(req,body){
+  const user=await resolvePlatformIdentity(req,body);
+  const key=user.authUserId?"web:"+user.authUserId:"tg:"+user.id;
+  const now=Date.now();
+  const recent=(accountRequests.get(key)||[]).filter(time=>now-time<60000);
+  if(recent.length>=20)throw createHttpError("Too many requests",429);
+  accountRequests.set(key,[...recent,now]);
+  return user;
+}
+setInterval(()=>{
+  for(const [key,times] of accountRequests)if(Date.now()-times.at(-1)>=60000)accountRequests.delete(key);
+},60000).unref();
+
 async function handlePlatformApiRequest(req, res, requestUrl) {
   if (!requestUrl.pathname.startsWith("/api/")) {
     return false;
   }
 
   applyCorsHeaders(req, res);
+  res.setHeader("Cache-Control","no-store");
+  res.setHeader("X-Content-Type-Options","nosniff");
 
   if (!isAllowedFrontendOrigin(req.headers.origin)) {
     sendJsonResponse(res, 403, { error: "Origin is not allowed" });
@@ -5367,6 +5357,23 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
   try {
     if (requestUrl.pathname === "/api/catalog" && req.method === "GET") {
       sendJsonResponse(res, 200, await getPlatformCatalog());
+      return true;
+    }
+
+    if (requestUrl.pathname === "/api/estimate" && req.method === "POST") {
+      const {model_key, resolution, aspect_ratio, seconds, duration} = await readJsonRequest(req);
+      if(typeof model_key!=="string"||!Object.hasOwn(CUSTOM_VIDEO_MODELS,model_key)||
+          !Number.isFinite(seconds)||seconds<0||seconds>86400||
+          !Number.isFinite(duration)||duration<0||duration>60||
+          !["480p","720p","1080p","4k"].includes(resolution)||
+          typeof aspect_ratio!=="string"||!/^\d{1,2}:\d{1,2}$/.test(aspect_ratio))throw createHttpError("Invalid estimate",400);
+      const model=CUSTOM_VIDEO_MODELS[model_key];
+      const estimate=model.workflow ? calculateSeedancePricing({
+        version:model.version,inputVideoSeconds:seconds,
+        generatedVideoSeconds:model.workflow==="seedance_edit"?seconds:duration,
+        resolution,aspectRatio:aspect_ratio
+      }) : calculateGenjutsuPricing(seconds,resolution);
+      sendJsonResponse(res,200,{tokens:estimate.priceTokens});
       return true;
     }
 
@@ -5466,7 +5473,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
         res,
         201,
         await createPaidPlatformOrder(
-          await resolvePlatformIdentity(req, body),
+          await writeIdentity(req, body),
           body.template_slug,
           body.photo_urls,
           body.resolution,
@@ -5484,7 +5491,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
       sendJsonResponse(
         res,
         201,
-        await createPaidCustomGeneration(await resolvePlatformIdentity(req, body), body)
+        await createPaidCustomGeneration(await writeIdentity(req, body), body)
       );
       return true;
     }
@@ -5498,7 +5505,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
         res,
         200,
         await createTokenCheckout(
-          await resolvePlatformIdentity(req, body),
+          await writeIdentity(req, body),
           body.package_id,
           body.legal_accepted,
           body.language
@@ -5512,7 +5519,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
     console.error("Platform API error:", error.message);
     if (!res.headersSent) {
       sendJsonResponse(res, error.statusCode || 500, {
-        error: error.message,
+        error: error.statusCode < 500 ? error.message : "Request failed",
         code: error.apiCode || undefined,
         details: error.details || undefined,
       });
@@ -5571,7 +5578,7 @@ async function handleHttpRequest(req, res) {
     sendHttpResponse(res, 200, `OK${invId}`);
   } catch (error) {
     console.error("Robokassa result error:", error.message);
-    sendHttpResponse(res, error.statusCode || 500, error.message);
+    sendHttpResponse(res, error.statusCode || 500, "Payment verification failed");
   }
 }
 
@@ -5594,7 +5601,7 @@ function startHttpServer() {
 async function ensureBuiltInTemplates() {
   const { error } = await supabase
     .from("templates")
-    .upsert(BUILT_IN_TEMPLATE_ROWS, { onConflict: "slug" });
+    .upsert(BUILT_IN_TEMPLATE_ROWS, { onConflict: "slug", ignoreDuplicates: true });
 
   if (error) {
     throw new Error(`Built-in template sync failed: ${error.message}`);

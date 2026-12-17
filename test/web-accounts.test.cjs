@@ -6,6 +6,20 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 
+test("Tektonik uses the standard server rates for 14 seconds", () => {
+  const {context}=workerFixture();
+  const t={slug:"tektonik",duration:14,generation_mode:"genjutsu_motion_template"};
+  assert.deepEqual(["480p","720p","1080p"].map(r=>context.getTemplateTokenPrice(t,r)),[233,346,642]);
+});
+
+test("Telegram upload references belong to the authenticated user", () => {
+  const {context}=workerFixture();
+  const path=context.getPublicMediaPrefix()+"uploads/42/00000000-0000-4000-8000-000000000001.jpg";
+  assert.equal(context.normalizeUploadedMediaUrl(path,"photo",42),path);
+  assert.throws(()=>context.normalizeUploadedMediaUrl(path,"photo",43));
+  assert.throws(()=>context.normalizeUploadedMediaUrl(path+"/other","photo",42));
+});
+
 function workerFixture(authUser = { id: "auth-a", user_metadata: {} }, env = {}) {
   const rows = new Map();
   const queries = [];
@@ -31,9 +45,9 @@ function workerFixture(authUser = { id: "auth-a", user_metadata: {} }, env = {})
     },
   };
   const context = vm.createContext({
-    require(name) { return name === "@supabase/supabase-js" ? { createClient: () => database } : require(name); },
+    require(name) { return name === "@supabase/supabase-js" ? { createClient: () => database } : require(name === "./guards.cjs" ? "../guards.cjs" : name); },
     process: { env: { BOT_TOKEN: "unit-test-only", SUPABASE_URL: "https://example.invalid", ...env } },
-    Buffer, URL, console, setTimeout, clearTimeout,
+    Buffer, URL, console, setTimeout, clearTimeout, setInterval,
   });
   const source = fs.readFileSync(path.join(root, "worker.js"), "utf8");
   assert.match(source, /\nstartWorker\(\);\s*$/);

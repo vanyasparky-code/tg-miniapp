@@ -1,2 +1,14 @@
-deploy/firstvds/social/
-test/social.test.mjs
+deploy/
+test/
+supabase/
+.codex/
+.env*
+**/*.env
+**/*.pem
+**/*.key
+**/*.sql
+**/*.dump
+worker.js
+guards.cjs
+api/enhance-photo.js
+node_modules/
