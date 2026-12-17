@@ -36,7 +36,7 @@ function prepareComposer() {
   form.prepend(document.getElementById("promptField"),toolbar);
   ["customTypeField","modelField","ratioField","resolutionField","qualityField"].forEach(id => toolbar.append(document.getElementById(id)));
   ["workflowField","durationField","generateAudioField","bitrateField","outputFormatField","presetField"].forEach(id => advanced.lastElementChild.append(document.getElementById(id)));
-  const mode=document.getElementById("workflowSelect");
+  const mode=advanced.querySelector("#workflowSelect");
   function choose(key){
     document.getElementById("modelSelect").value=key;
     renderCustomControls();
@@ -48,12 +48,12 @@ function prepareComposer() {
   };
   mode.onchange=()=>choose(mode.value);
   ["customVideoField","wanClips","customReferencesField","wanFrame","wanSounds"].forEach(id => media.lastElementChild.append(document.getElementById(id)));
+  form.append(media,advanced);
   document.getElementById("wanVideos").onchange=readWanClips;
   document.getElementById("wanAudio").onchange=event=>{
     if(event.target.files.length>10){event.target.value="";toast("Максимум 10 аудиофайлов")}
     updateComposer();
   };
-  form.append(media,advanced);
   const footer=document.createElement("div");
   footer.className="composer-footer";
   footer.id="composerFooter";

@@ -9,5 +9,5 @@ fs.cpSync("assets",path.join(target,"assets"),{recursive:true,filter(file){
   const stat=fs.lstatSync(file);
   if(stat.isSymbolicLink()||path.basename(file).startsWith("."))return false;
   return stat.isDirectory()||/\.(?:png|jpe?g|webp|avif|gif|svg|ico|mp[34]|mov|webm|woff2?|ttf|css)$/i.test(file)||
-    ["assets/composer.js","assets/tus.min.js"].includes(file);
+    ["assets/composer.js","assets/tus.min.js","assets/lucide.min.js","assets/lucide.LICENSE.txt","assets/supabase.js"].includes(file);
 }});
