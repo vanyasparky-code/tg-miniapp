@@ -1,3 +1,23 @@
+const videoFamilies = {
+  "Seedance 2.5": {seedance_2_5_text:"Текст", seedance_2_5_image:"Изображение", seedance_2_5_reference:"Референсы", seedance_2_5_edit:"Монтаж"},
+  "Seedance 2.0": {seedance_2_reference:"Референсы"},
+  Genjutsu: {genjutsu_motion:"Перенос движения", genjutsu_object:"Замена объекта", genjutsu_restyle:"Стилизация"}
+};
+
+function syncModelControls(models,key) {
+  const family=document.getElementById("familySelect");
+  const mode=document.getElementById("workflowSelect");
+  const config=models[key], video=state.customType==="video";
+  const group=config.seedance?"Seedance "+config.version:"Genjutsu";
+  document.getElementById("workflowField").hidden=!video || Object.keys(videoFamilies[group]).length===1;
+  family.replaceChildren(...(video ? Object.keys(videoFamilies).map(name=>new Option(name,name))
+    : Object.entries(models).map(([id,item])=>new Option(item.label,id))));
+  family.value=video?group:key;
+  if(!video)return;
+  mode.replaceChildren(...Object.entries(videoFamilies[group]).map(([id,label])=>new Option(label,id)));
+  mode.value=key;
+}
+
 function prepareComposer() {
   document.querySelectorAll(".sidebar .nav-item").forEach(button=>button.title=button.textContent.trim());
   const form = document.querySelector("#createLayout .form-grid");
@@ -14,7 +34,18 @@ function prepareComposer() {
   media.innerHTML = '<summary><i data-lucide="paperclip"></i><span>Материалы</span><span id="composerMediaCount"></span><i data-lucide="chevron-down"></i></summary><div class="composer-media-grid"></div>';
   form.prepend(document.getElementById("promptField"),toolbar);
   ["customTypeField","modelField","ratioField","resolutionField","qualityField"].forEach(id => toolbar.append(document.getElementById(id)));
-  ["durationField","generateAudioField","bitrateField","outputFormatField","presetField"].forEach(id => advanced.lastElementChild.append(document.getElementById(id)));
+  ["workflowField","durationField","generateAudioField","bitrateField","outputFormatField","presetField"].forEach(id => advanced.lastElementChild.append(document.getElementById(id)));
+  const mode=document.getElementById("workflowSelect");
+  function choose(key){
+    document.getElementById("modelSelect").value=key;
+    renderCustomControls();
+  }
+  document.getElementById("familySelect").onchange=event=>{
+    const name=event.target.value;
+    choose(state.customType==="video"?Object.keys(videoFamilies[name])[0]:name);
+    if(state.customType==="video")advanced.open=true;
+  };
+  mode.onchange=()=>choose(mode.value);
   ["customVideoField","customReferencesField"].forEach(id => media.lastElementChild.append(document.getElementById(id)));
   form.append(media,advanced);
   const footer=document.createElement("div");

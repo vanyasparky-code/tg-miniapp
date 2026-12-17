@@ -2,6 +2,13 @@
   const entries = `
 Основное|Workspace|Espacio de trabajo
 Настройки|Settings|Ajustes
+Режим|Mode|Modo
+Текст|Text|Texto
+Изображение|Image|Imagen
+Монтаж|Edit|Edición
+Перенос движения|Motion transfer|Transferencia de movimiento
+Замена объекта|Object swap|Cambio de objeto
+Стилизация|Restyle|Estilización
 Материалы|Media|Archivos
 Главная|Home|Inicio
 Шаблоны|Templates|Plantillas

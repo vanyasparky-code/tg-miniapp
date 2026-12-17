@@ -110,7 +110,8 @@
             <div class="field full" id="templateField" hidden><label class="field-label" for="templateSelect">Шаблон</label><select class="select" id="templateSelect"></select></div>
             <div class="field full" id="customTypeField" hidden><span class="field-label">Что создаём</span><div class="custom-type-tabs" id="customTypeTabs"><button class="custom-type-tab active" type="button" data-custom-type="photo"><i data-lucide="image"></i>Фото</button><button class="custom-type-tab" type="button" data-custom-type="video"><i data-lucide="video"></i>Видео</button></div></div>
             <div class="field full" id="promptField" hidden><label class="field-label" for="customPrompt">Промпт</label><textarea class="textarea" id="customPrompt" placeholder="Опишите сцену, стиль и движение камеры"></textarea></div>
-            <div class="field" id="modelField" hidden><label class="field-label" for="modelSelect">Модель</label><select class="select" id="modelSelect"></select></div>
+            <div class="field" id="modelField" hidden><label class="field-label" for="familySelect">Модель</label><select class="select" id="familySelect"></select><input type="hidden" id="modelSelect"></div>
+            <div class="field full" id="workflowField" hidden><label class="field-label" for="workflowSelect">Режим</label><select class="select" id="workflowSelect"></select></div>
             <div class="field" id="ratioField" hidden><label class="field-label" for="ratioSelect">Формат</label><select class="select" id="ratioSelect"></select></div>
             <div class="field" id="qualityField" hidden><label class="field-label" for="qualitySelect">Качество</label><select class="select" id="qualitySelect"></select></div>
             <div class="field" id="resolutionField" hidden><label class="field-label" for="resolutionSelect">Разрешение</label><select class="select" id="resolutionSelect"></select></div>
@@ -255,9 +256,9 @@
       const previous=models[modelSelect.value]?modelSelect.value:models.seedance_2_5_text?"seedance_2_5_text":Object.keys(models)[0];
       const retainSettings=modelSelect.dataset.renderedModel===previous;
       const settings=Object.fromEntries(["ratioSelect","qualitySelect","resolutionSelect"].map(id=>[id,document.getElementById(id).value]));
-      modelSelect.innerHTML=Object.entries(models).map(([value,config])=>`<option value="${esc(value)}">${esc(config.label)}</option>`).join("");
       modelSelect.value=previous;
       const config=models[modelSelect.value];
+      syncModelControls(models,previous);
       document.getElementById("ratioSelect").innerHTML=optionMarkup(config.ratios||[]);
       document.getElementById("qualitySelect").innerHTML=optionMarkup(config.qualities||[]);
       document.getElementById("resolutionSelect").innerHTML=optionMarkup(config.resolutions||[]);
@@ -268,6 +269,8 @@
       document.getElementById("resolutionField").hidden=!(config.resolutions||[]).length;
       const genjutsu=Boolean(config.genjutsu);
       const seedance=Boolean(config.seedance),videoEnabled=genjutsu||config.allowsVideo||config.requiresVideo,referencesEnabled=genjutsu||(seedance&&config.maxImages>0);
+      if(!videoEnabled&&state.customVideo)clearCustomVideo();
+      if(!referencesEnabled)state.customImages=[];
       document.getElementById("customVideoField").hidden=!videoEnabled;
       document.getElementById("customReferencesField").hidden=!referencesEnabled;
       document.getElementById("customPricingField").hidden=!(genjutsu||seedance);
