@@ -1,4 +1,5 @@
 const videoFamilies = {
+  "Happy Wan": {wan_text:"Текст",wan_image:"Изображение",wan_reference:"Референсы",wan_edit:"Монтаж",wan_extend:"Продолжение"},
   "Seedance 2.5": {seedance_2_5_text:"Текст", seedance_2_5_image:"Изображение", seedance_2_5_reference:"Референсы", seedance_2_5_edit:"Монтаж"},
   "Seedance 2.0": {seedance_2_reference:"Референсы"},
   Genjutsu: {genjutsu_motion:"Перенос движения", genjutsu_object:"Замена объекта", genjutsu_restyle:"Стилизация"}
@@ -8,7 +9,7 @@ function syncModelControls(models,key) {
   const family=document.getElementById("familySelect");
   const mode=document.getElementById("workflowSelect");
   const config=models[key], video=state.customType==="video";
-  const group=config.seedance?"Seedance "+config.version:"Genjutsu";
+  const group=config.wan?"Happy Wan":config.seedance?"Seedance "+config.version:"Genjutsu";
   document.getElementById("workflowField").hidden=!video || Object.keys(videoFamilies[group]).length===1;
   family.replaceChildren(...(video ? Object.keys(videoFamilies).map(name=>new Option(name,name))
     : Object.entries(models).map(([id,item])=>new Option(item.label,id))));
@@ -46,7 +47,12 @@ function prepareComposer() {
     if(state.customType==="video")advanced.open=true;
   };
   mode.onchange=()=>choose(mode.value);
-  ["customVideoField","customReferencesField"].forEach(id => media.lastElementChild.append(document.getElementById(id)));
+  ["customVideoField","wanClips","customReferencesField","wanFrame","wanSounds"].forEach(id => media.lastElementChild.append(document.getElementById(id)));
+  document.getElementById("wanVideos").onchange=readWanClips;
+  document.getElementById("wanAudio").onchange=event=>{
+    if(event.target.files.length>10){event.target.value="";toast("Максимум 10 аудиофайлов")}
+    updateComposer();
+  };
   form.append(media,advanced);
   const footer=document.createElement("div");
   footer.className="composer-footer";
@@ -77,10 +83,11 @@ function updateComposer() {
   document.getElementById("composerAdvanced").hidden = !custom;
   const config = customModel();
   const media = document.getElementById("composerMedia");
-  media.hidden = !custom || !(config?.genjutsu || config?.allowsVideo || config?.maxImages);
+  media.hidden = !custom || !(config?.genjutsu || config?.allowsVideo || config?.maxImages || config?.clips);
+  document.getElementById("wanFrame").hidden=!(config?.wan&&config.workflow==="image"&&state.customImages.length===1);
   const required = config?.requiresVideo || config?.requiresMedia || config?.minImages > 0;
   if (required) media.open = true;
-  const count = state.customImages.length + Number(Boolean(state.customVideo));
+  const count = state.customImages.length + Number(Boolean(state.customVideo)) + (config?.wan?document.getElementById("wanVideos").files.length+document.getElementById("wanAudio").files.length:0);
   document.getElementById("composerMediaCount").textContent = count ? String(count) : "";
   document.querySelectorAll("[data-custom-type]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.customType === state.customType)));
   updateGenerateAvailability();
@@ -89,9 +96,9 @@ function updateComposer() {
 
 function updateGenerateAvailability() {
   const config = customModel();
-  const supported = Boolean(config?.seedance || config?.genjutsu);
+  const supported = Boolean(config?.seedance || config?.genjutsu || config?.wan);
   const generate = document.getElementById("customGenerateButton");
-  generate.disabled = !supported || !document.getElementById("customPrompt").value.trim() || Boolean(state.customSubmitting);
+  generate.disabled = !supported || !document.getElementById("customPrompt").value.trim() || Boolean(state.customSubmitting) || state.measuringWan;
   generate.title = !supported ? "Фото-модель будет подключена следующим этапом" : "";
 }
 

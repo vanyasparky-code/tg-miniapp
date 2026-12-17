@@ -6,6 +6,12 @@
 Текст|Text|Texto
 Изображение|Image|Imagen
 Монтаж|Edit|Edición
+Продолжение|Extend|Extender
+Видео · до 45 секунд суммарно|Video · 45 seconds total max|Vídeo · 45 segundos en total
+Аудио · до 10 файлов|Audio · up to 10 files|Audio · hasta 10 archivos
+Положение кадра|Frame position|Posición del fotograma
+Первый кадр|First frame|Primer fotograma
+Последний кадр|Last frame|Último fotograma
 Перенос движения|Motion transfer|Transferencia de movimiento
 Замена объекта|Object swap|Cambio de objeto
 Стилизация|Restyle|Estilización

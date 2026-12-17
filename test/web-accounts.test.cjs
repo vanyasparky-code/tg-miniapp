@@ -6,6 +6,73 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 
+test("Happy Wan queues references at measured cost and rejects overlong input before reservation",async()=>{
+  const {context,database}=workerFixture();
+  const identity={authUserId:"auth-a"};
+  const input={model_key:"wan_reference",prompt:"Scene",resolution:"720p",aspect_ratio:"auto",
+    duration:5,seconds:0,video_urls:["auth-a/one.mp4","auth-a/two.mp4"],audio_urls:["auth-a/song.mp3"]};
+  let draft,status,charged,seconds=4.5;
+  context.upsertPlatformUser=async()=>({id:"profile",balance_tokens:1000});
+  context.signWebUpload=async path=>"https://example.invalid/"+path;
+  context.probeVideoUrl=async (url,kind)=>({duration:kind==="audio"?100:seconds});
+  database.from=table=>{
+    assert.equal(table,"custom_generations");
+    return {
+      insert:async row=>{draft=row;return {}},
+      update:row=>({eq:async()=>{status=row.status;return {}}})
+    };
+  };
+  database.rpc=async(name,args)=>{
+    assert.equal(name,"reserve_order_tokens");
+    charged=args.p_tokens;
+    return {data:1000-charged};
+  };
+  await context.createPaidCustomGeneration(identity,input);
+  assert.equal(draft.model_id,"alibaba/happy-wan/reference-to-video");
+  assert.equal(draft.billed_seconds,14);
+  assert.equal(draft.provider_cost_usd,1.4);
+  assert.equal(status,"queued");
+  assert.equal(charged,196);
+  seconds=23;charged=null;
+  await assert.rejects(context.createPaidCustomGeneration(identity,input),/Happy Wan/);
+  assert.equal(charged,null);
+});
+
+test("Happy Wan prices all measured input seconds plus output, edits double input",()=>{
+  const {context}=workerFixture();
+  const models=vm.runInContext("CUSTOM_VIDEO_MODELS",context);
+  const price=(key,input,duration,res="480p")=>context.wanPricing(models[key],input,duration,res);
+  assert.equal(price("wan_text",0,5).providerCostUsd,.25);
+  assert.equal(price("wan_image",0,5,"720p").providerCostUsd,.5);
+  assert.equal(price("wan_reference",10,5).providerCostUsd,.75);
+  assert.equal(price("wan_edit",10,5).providerCostUsd,1);
+  assert.equal(price("wan_extend",2.5,5,"1080p").providerCostUsd,1.5);
+  assert.equal(price("wan_text",0,5).priceTokens,145);
+  assert.throws(()=>price("wan_reference",45.1,5));
+  assert.throws(()=>price("wan_extend",0,5));
+  assert.throws(()=>price("wan_text",0,46));
+  assert.throws(()=>price("wan_text",0,-1));
+});
+
+test("Happy Wan payloads use only mode-specific fields",()=>{
+  const {context}=workerFixture();
+  function payload(mode,images=[],videos=[],audio=[],endOnly=false){
+    return context.buildCustomGenerationPayload({model_key:"wan_"+mode,prompt:"Scene",
+      image_urls:images,wan_media:{videos,audio,endOnly},resolution:"720p",aspect_ratio:"auto",generate_audio:true,duration:5});
+  }
+  assert.equal(payload("text").aspect_ratio,"auto");
+  assert.equal(payload("image",["first","last"]).end_image_url,"last");
+  assert.equal(payload("image",["last"],[],[],true).image_url,undefined);
+  const ref=payload("reference",[],["one","two"],["song"]);
+  assert.deepEqual(ref.video_urls,["one","two"]);
+  assert.deepEqual(ref.audio_urls,["song"]);
+  assert.equal(ref.image_urls,undefined);
+  const edit=payload("edit",[],["clip"]);
+  assert.equal(edit.duration,-1);
+  assert.equal(edit.aspect_ratio,undefined);
+  assert.equal(payload("extend",[],["clip"]).video_url,"clip");
+});
+
 test("Tektonik uses the standard server rates for 14 seconds", () => {
   const {context}=workerFixture();
   const t={slug:"tektonik",duration:14,generation_mode:"genjutsu_motion_template"};

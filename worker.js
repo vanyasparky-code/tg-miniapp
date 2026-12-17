@@ -151,7 +151,16 @@ const SEEDANCE_MODELS = Object.freeze({
     requiresPrompt: true,
   }),
 });
+function wan(endpoint,mode,maxImages=0,maxVideos=0,maxAudio=0){
+  return {modelId:"alibaba/happy-wan/"+endpoint,label:"Happy Wan",workflow:mode,wan:true,
+    minImages:mode==="i2v"?1:0,maxImages,maxVideos,maxAudio,maxDuration:45,requiresPrompt:true};
+}
 const CUSTOM_VIDEO_MODELS = Object.freeze({
+  wan_text:wan("text-to-video","t2v"),
+  wan_image:wan("image-to-video","i2v",2),
+  wan_reference:wan("reference-to-video","r2v",50,10,10),
+  wan_edit:wan("video-edit","video_edit",50,1,10),
+  wan_extend:wan("video-extend","video_extend",0,1),
   ...GENJUTSU_MODELS,
   ...SEEDANCE_MODELS,
 });
@@ -511,6 +520,18 @@ function calculateSeedancePricing({
     billableVideoTokens,
     rateUsdPerThousand,
   };
+}
+
+function wanPricing(model,seconds,duration,resolution){
+  const rate=({"480p":0.05,"720p":0.10,"1080p":0.20})[resolution];
+  const edit=model.workflow==="video_edit";
+  if(typeof rate!=="number"||!Number.isFinite(seconds)||seconds<0||seconds>45||
+     (!model.maxVideos&&seconds!==0)||(model.maxVideos===1&&!seconds)||
+     (!edit&&(!Number.isInteger(duration)||duration<2||duration>45))){
+    throw createHttpError("Happy Wan: проверьте длительность и разрешение",400);
+  }
+  const billableDurationSeconds=seconds+(edit?seconds:duration);
+  return {...calculateGenerationRetailPrice(Number((billableDurationSeconds*rate).toFixed(6)),100),billableDurationSeconds};
 }
 
 function calculateGenjutsuPricing(durationSeconds, resolution) {
@@ -3219,6 +3240,20 @@ function buildCustomGenerationPayload(generation) {
     ? generation.image_urls
     : [];
 
+  if(model?.wan){
+    const {videos,audio,endOnly}=generation.wan_media;
+    const payload={prompt:generation.prompt,resolution:generation.resolution,
+      generate_audio:generation.generate_audio,duration:model.workflow==="video_edit"?-1:generation.duration};
+    if(model.maxVideos===1)payload.video_url=videos[0];
+    else payload.aspect_ratio=generation.aspect_ratio;
+    if(model.workflow==="i2v"){
+      if(!endOnly)payload.image_url=imageUrls[0];
+      if(endOnly||imageUrls[1])payload.end_image_url=imageUrls.at(-1);
+    }else if(imageUrls.length)payload.image_urls=imageUrls;
+    if(model.workflow==="r2v"&&videos.length)payload.video_urls=videos;
+    if(audio.length)payload.audio_urls=audio;
+    return payload;
+  }
   if (!model?.workflow) {
     const payload = {
       video_url: generation.video_url,
@@ -3356,6 +3391,11 @@ async function processCustomGeneration(generation) {
       video_url: generation.video_url ? await signWebUpload(generation.video_url) : null,
       image_urls: await Promise.all((generation.image_urls || []).map(signWebUpload)),
     };
+    if(generation.wan_media&&!generation.telegram_user_id){
+      source.wan_media={...generation.wan_media,
+        videos:await Promise.all(generation.wan_media.videos.map(signWebUpload)),
+        audio:await Promise.all(generation.wan_media.audio.map(signWebUpload))};
+    }
     const request = await createGeneration(
       generation.model_id,
       buildCustomGenerationPayload(source)
@@ -3566,7 +3606,7 @@ function normalizeUploadedMediaUrl(value, label, telegramUserId) {
   )}/`;
 
   if (!/^\d+$/.test(String(telegramUserId)) || !normalized.startsWith(expectedPrefix) ||
-      !/^[a-f0-9-]{36}\.(jpg|png|webp|mp4|mov|webm)$/.test(normalized.slice(expectedPrefix.length))) {
+      !/^[a-f0-9-]{36}\.(jpg|png|webp|mp4|mov|webm|mp3|wav|m4a)$/.test(normalized.slice(expectedPrefix.length))) {
     throw createHttpError(
       `${label} должен быть загружен через REDAKTOP`,
       400,
@@ -3589,6 +3629,7 @@ async function createTelegramUpload(identity, contentType, size) {
   const extensions = {
     "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
     "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm",
+    "audio/mpeg":"mp3","audio/wav":"wav","audio/x-wav":"wav","audio/mp4":"m4a","audio/x-m4a":"m4a",
   };
   if (identity.authUserId || !/^\d+$/.test(String(identity.id || ""))) {
     throw createHttpError("A Telegram session is required.", 403, "AUTH_REQUIRED");
@@ -3632,13 +3673,13 @@ async function getRemoteContentLength(url) {
   }
 }
 
-async function probeVideoUrl(url) {
+async function probeVideoUrl(url,kind="video") {
   let stdout;
 
   try {
     stdout = await runCommand(ffprobePath, [
       "-protocol_whitelist", "https,tls,tcp",
-      "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm",
+      "-format_whitelist", kind==="audio"?"mp3,wav,mov,mp4,m4a,3gp,3g2,mj2":"mov,mp4,m4a,3gp,3g2,mj2,matroska,webm",
       "-v",
       "error",
       "-show_entries",
@@ -3679,7 +3720,12 @@ async function probeVideoUrl(url) {
     ? reportedSize
     : remoteSize;
 
-  if (!videoStream || !Number.isFinite(duration) || duration < 4) {
+  if(kind==="audio"){
+    if(videoStream||!data.streams?.some(s=>s.codec_type==="audio")||!Number.isFinite(duration)||duration<=0)
+      throw createHttpError("Некорректное аудио",400);
+    return {duration};
+  }
+  if (!videoStream || !Number.isFinite(duration) || duration<=0 || (kind==="video"&&duration<4)) {
     throw createHttpError(
       "Видео должно длиться не менее 4 секунд",
       400,
@@ -4886,6 +4932,24 @@ async function normalizeGenjutsuImageUrls(imageUrls, model, telegramUserId, auth
   return normalized;
 }
 
+async function measureWan(model,input,identity){
+  const videos=input.video_urls??[], audio=input.audio_urls??[];
+  if(!Array.isArray(videos)||!Array.isArray(audio)||videos.length>model.maxVideos||audio.length>model.maxAudio||
+    (model.maxVideos===1&&videos.length!==1)||input.video_url||
+    (model.workflow==="r2v"&&!videos.length&&!audio.length&&!input.image_urls?.length))
+    throw createHttpError("Проверьте материалы Happy Wan",400);
+  const owned=url=>identity.authUserId?validateWebUpload(url,identity.authUserId):normalizeUploadedMediaUrl(url,"Файл",identity.id);
+  const media={videos:videos.map(owned),audio:audio.map(owned),endOnly:input.end_only===true&&input.image_urls?.length===1};
+  let seconds=0;
+  for(const [kind,paths] of [["wan",media.videos],["audio",media.audio]]){
+    for(const path of paths){
+      const meta=await probeVideoUrl(identity.authUserId?await signWebUpload(path):path,kind);
+      if(kind==="wan")seconds+=meta.duration;
+    }
+  }
+  return {media,duration:Number(seconds.toFixed(6))};
+}
+
 async function createPaidCustomGeneration(telegramUser, input) {
   const user = await upsertPlatformUser(telegramUser);
   const modelKey = String(input?.model_key || "").trim();
@@ -4917,7 +4981,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
 
   const prompt = String(input?.prompt || "").trim();
 
-  if (prompt.length > 10000) {
+  if (prompt.length > (model.wan?25000:10000)) {
     throw createHttpError(
       "Промпт не должен превышать 10 000 символов",
       400,
@@ -4933,6 +4997,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
     );
   }
 
+  const wanInput=model.wan?await measureWan(model,input,telegramUser):null;
   const videoReference = input?.video_url
     ? telegramUser.authUserId
       ? validateWebUpload(input.video_url, telegramUser.authUserId)
@@ -4969,9 +5034,9 @@ async function createPaidCustomGeneration(telegramUser, input) {
     );
   }
 
-  const video = videoUrl
+  const video = wanInput || (videoUrl
     ? await probeVideoUrl(videoUrl)
-    : { duration: 0, width: null, height: null, size: null };
+    : { duration: 0, width: null, height: null, size: null });
 
   if (
     model.minimumPixels &&
@@ -5000,7 +5065,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
   }
 
   const requestedDuration = Number(input?.duration ?? 5);
-  const duration = model.workflow === "seedance_edit"
+  const duration = model.workflow==="video_edit"?Math.ceil(video.duration):model.workflow === "seedance_edit"
     ? Math.max(
         SEEDANCE_DURATION_MIN,
         Math.min(30, Math.ceil(video.duration || SEEDANCE_DURATION_MIN))
@@ -5010,7 +5075,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
       : Math.ceil(Math.min(video.duration, 30));
 
   if (
-    isSeedance &&
+    isSeedance && !model.wan &&
     model.workflow !== "seedance_edit" &&
     (!Number.isInteger(duration) ||
       duration < SEEDANCE_DURATION_MIN ||
@@ -5024,6 +5089,8 @@ async function createPaidCustomGeneration(telegramUser, input) {
   }
 
   const aspectRatio = String(input?.aspect_ratio || "16:9");
+  if(model.wan && aspectRatio!=="auto"&&!SEEDANCE_ASPECT_RATIOS.includes(aspectRatio))
+    throw createHttpError("Некорректный формат",400);
 
   if (
     isSeedance &&
@@ -5040,7 +5107,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
   const bitrateMode = input?.bitrate_mode === "standard" ? "standard" : "high";
   const outputFormat = input?.output_format === "mov" ? "mov" : "mp4";
   const generateAudio = input?.generate_audio !== false;
-  const pricing = isSeedance
+  const pricing = model.wan?wanPricing(model,video.duration,duration,resolution):isSeedance
     ? calculateSeedancePricing({
         version: model.version,
         inputVideoSeconds: video.duration,
@@ -5079,6 +5146,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
     status: "failed",
     prompt: prompt || null,
     video_url: videoReference,
+    ...(wanInput?{wan_media:wanInput.media}:{}),
     image_urls: imageUrls,
     resolution,
     preset_id: presetId,
@@ -5366,9 +5434,9 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
           !Number.isFinite(seconds)||seconds<0||seconds>86400||
           !Number.isFinite(duration)||duration<0||duration>60||
           !["480p","720p","1080p","4k"].includes(resolution)||
-          typeof aspect_ratio!=="string"||!/^\d{1,2}:\d{1,2}$/.test(aspect_ratio))throw createHttpError("Invalid estimate",400);
+          typeof aspect_ratio!=="string"||!(/^(auto|\d{1,2}:\d{1,2})$/).test(aspect_ratio))throw createHttpError("Invalid estimate",400);
       const model=CUSTOM_VIDEO_MODELS[model_key];
-      const estimate=model.workflow ? calculateSeedancePricing({
+      const estimate=model.wan?wanPricing(model,seconds,duration,resolution):model.workflow ? calculateSeedancePricing({
         version:model.version,inputVideoSeconds:seconds,
         generatedVideoSeconds:model.workflow==="seedance_edit"?seconds:duration,
         resolution,aspectRatio:aspect_ratio

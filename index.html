@@ -112,6 +112,9 @@
             <div class="field full" id="promptField" hidden><label class="field-label" for="customPrompt">Промпт</label><textarea class="textarea" id="customPrompt" placeholder="Опишите сцену, стиль и движение камеры"></textarea></div>
             <div class="field" id="modelField" hidden><label class="field-label" for="familySelect">Модель</label><select class="select" id="familySelect"></select><input type="hidden" id="modelSelect"></div>
             <div class="field full" id="workflowField" hidden><label class="field-label" for="workflowSelect">Режим</label><select class="select" id="workflowSelect"></select></div>
+            <label class="field full" id="wanClips" hidden><span class="field-label">Видео · до 45 секунд суммарно</span><input class="input" type="file" id="wanVideos" accept="video/mp4,video/quicktime,video/webm"></label>
+            <label class="field full" id="wanSounds" hidden><span class="field-label">Аудио · до 10 файлов</span><input class="input" type="file" id="wanAudio" multiple accept=".mp3,.wav,.m4a"></label>
+            <label class="field full" id="wanFrame" hidden><span class="field-label">Положение кадра</span><select class="select" id="wanPosition"><option value="start">Первый кадр</option><option value="end">Последний кадр</option></select></label>
             <div class="field" id="ratioField" hidden><label class="field-label" for="ratioSelect">Формат</label><select class="select" id="ratioSelect"></select></div>
             <div class="field" id="qualityField" hidden><label class="field-label" for="qualitySelect">Качество</label><select class="select" id="qualitySelect"></select></div>
             <div class="field" id="resolutionField" hidden><label class="field-label" for="resolutionSelect">Разрешение</label><select class="select" id="resolutionSelect"></select></div>
@@ -173,11 +176,22 @@
     const FALLBACK=["https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&w=900&q=82","https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=900&q=82","https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=900&q=82","https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=900&q=82","https://images.unsplash.com/photo-1502823403499-6ccfcf4fb453?auto=format&fit=crop&w=900&q=82","https://images.unsplash.com/photo-1529139574466-a303027c1d8b?auto=format&fit=crop&w=900&q=82"];
     const STUDIO_VIDEO_VARIANTS={horizontal:{label:"Горизонтальный",aspect_ratio:"16:9",duration:23,source_video_url:"./assets/templates/rap-in-studio-source.mp4"},vertical:{label:"Вертикальный",aspect_ratio:"9:16",duration:23,source_video_url:"./assets/templates/rap-in-studio-source-vertical.mp4"}};
     const DEFAULT_TEMPLATES=[];
+    function happyWan(workflow,minImages=0,maxImages=0,clips=0,sounds=false){
+      return {label:"Happy Wan",wan:true,workflow,minImages,maxImages,clips,sounds,
+        requiresMedia:workflow!=="text",requiresPrompt:true,maxDuration:45,
+        ratios:clips===1?[]:["auto","16:9","9:16","1:1","4:3","3:4","21:9"],
+        resolutions:["720p","480p","1080p"],note:workflow==="image"?"Первый и финальный кадр":""};
+    }
     const CUSTOM_MODELS={
       photo:{
         grok_imagine_2:{label:"Grok Imagine 2.0",ratios:["auto","1:1","1:2","2:1","3:2","2:3","4:3","3:4","16:9","9:16"],qualities:[["low","Низкое"],["medium","Среднее"]],resolutions:[["1k","1K"],["2k","2K"]]}
       },
       video:{
+        wan_text:happyWan("text"),
+        wan_image:happyWan("image",1,2),
+        wan_reference:happyWan("reference",0,50,10,true),
+        wan_edit:happyWan("edit",0,50,1,true),
+        wan_extend:happyWan("extend",0,0,1),
         seedance_2_reference:{label:"Seedance 2.0 · Референсы",seedance:true,workflow:"reference",version:"2.0",ratios:["16:9","4:3","1:1","3:4","9:16","21:9"],qualities:[],resolutions:["720p","480p","1080p","4k"],minImages:0,maxImages:9,maxDuration:15,allowsVideo:true,requiresMedia:true,note:"Создаёт ролик по изображениям или видео-референсу."},
         seedance_2_5_text:{label:"Seedance 2.5 · По тексту",seedance:true,workflow:"text",version:"2.5",ratios:["16:9","4:3","1:1","3:4","9:16","21:9"],qualities:[],resolutions:["720p","480p","1080p"],minImages:0,maxImages:0,maxDuration:30,requiresPrompt:true,note:"Создаёт новый ролик только по вашему описанию."},
         seedance_2_5_image:{label:"Seedance 2.5 · Из изображения",seedance:true,workflow:"image",version:"2.5",ratios:[],qualities:[],resolutions:["720p","480p","1080p"],minImages:1,maxImages:2,maxDuration:30,note:"Оживляет первый кадр; второе изображение можно использовать как финальный кадр."},
@@ -245,10 +259,32 @@
       const result=await apiRequest("/api/estimate",{method:"POST",body:{
         model_key:value("modelSelect"),resolution:value("resolutionSelect")||"720p",
         aspect_ratio:value("ratioSelect")||"16:9",duration:Number(value("durationSelect")||5),
-        seconds:Number(state.customVideoMeta?.duration||0)
+        seconds:customModel()?.wan?state.wanSeconds||0:Number(state.customVideoMeta?.duration||0)
       }});
       if(!Number.isSafeInteger(result.tokens)||result.tokens<1)throw Error("Цена недоступна");
       return result.tokens;
+    }
+    function resetWan(){
+      document.getElementById("wanVideos").value="";
+      document.getElementById("wanAudio").value="";
+      document.getElementById("wanPosition").value="start";
+      state.wanSeconds=0;state.measuringWan=false;state.wanRead=null;
+    }
+    async function readWanClips(event){
+      const input=event.target,files=[...input.files],read=Symbol();
+      state.wanRead=read;state.measuringWan=true;updateGenerateAvailability();
+      try{
+        if(files.length>customModel().clips)throw Error("Слишком много видео");
+        let total=0;
+        for(const file of files){
+          const meta=await readVideoMetadata(file);
+          URL.revokeObjectURL(meta.objectUrl);
+          total+=meta.duration;
+          if(!Number.isFinite(total)||total>45)throw Error("Общая длительность видео не должна превышать 45 секунд");
+        }
+        if(state.wanRead===read)state.wanSeconds=total;
+      }catch(e){if(state.wanRead===read){input.value="";state.wanSeconds=0;toast(e.message)}}
+      finally{if(state.wanRead===read){state.measuringWan=false;updateComposer();updateCustomPrice()}}
     }
     function renderCustomControls(){
       const models=CUSTOM_MODELS[state.customType];
@@ -268,7 +304,11 @@
       document.getElementById("qualityField").hidden=!(config.qualities||[]).length;
       document.getElementById("resolutionField").hidden=!(config.resolutions||[]).length;
       const genjutsu=Boolean(config.genjutsu);
-      const seedance=Boolean(config.seedance),videoEnabled=genjutsu||config.allowsVideo||config.requiresVideo,referencesEnabled=genjutsu||(seedance&&config.maxImages>0);
+      if(!retainSettings)resetWan();
+      document.getElementById("wanClips").hidden=!config.clips;
+      document.getElementById("wanVideos").multiple=config.clips>1;
+      document.getElementById("wanSounds").hidden=!config.sounds;
+      const seedance=Boolean(config.seedance||config.wan),videoEnabled=genjutsu||config.allowsVideo||config.requiresVideo,referencesEnabled=genjutsu||(seedance&&config.maxImages>0);
       if(!videoEnabled&&state.customVideo)clearCustomVideo();
       if(!referencesEnabled)state.customImages=[];
       document.getElementById("customVideoField").hidden=!videoEnabled;
@@ -278,7 +318,8 @@
       document.getElementById("durationField").hidden=!(seedance&&config.workflow!=="edit");
       document.getElementById("generateAudioField").hidden=!seedance;
       document.getElementById("bitrateField").hidden=!(seedance&&config.version==="2.5");
-      document.getElementById("outputFormatField").hidden=!(seedance&&config.workflow==="text");
+      document.getElementById("outputFormatField").hidden=!(config.seedance&&config.workflow==="text");
+      document.getElementById("durationSelect").min=config.wan?2:4;
       const durationSelect=document.getElementById("durationSelect");durationSelect.max=config.maxDuration||15;if(Number(durationSelect.value)>Number(durationSelect.max))durationSelect.value=durationSelect.max;document.getElementById("durationValue").textContent=durationSelect.value;
       document.getElementById("customPrompt").placeholder=state.customType==="photo"?"Опишите изображение, стиль, свет и композицию":config.requiresPrompt?"Опишите, что должно произойти в видео":"Необязательно: уточните сцену, движение и желаемые изменения";
       if(genjutsu||seedance){
@@ -308,7 +349,18 @@
     function renderCustomImages(){const config=customModel(),max=Number.isFinite(config?.maxImages)?config.maxImages:10,grid=document.getElementById("customImageGrid");if(state.customImages.length>max)state.customImages=state.customImages.slice(0,max);grid.innerHTML=state.customImages.map((file,i)=>`<div class="file-preview"><img src="${URL.createObjectURL(file)}" alt="Референс ${i+1}"/><button class="file-remove" type="button" data-remove-custom-image="${i}" aria-label="Удалить референс ${i+1}"><i data-lucide="x"></i></button></div>`).join("");document.getElementById("customImagesTitle").textContent=state.customImages.length?`Выбрано изображений: ${state.customImages.length}`:"Добавьте изображения";updateComposer();icons()}
     function selectCustomImages(files){const config=customModel(),max=Number.isFinite(config?.maxImages)?config.maxImages:10,selected=Array.from(files||[]);if(selected.some(file=>file.size>64*1024*1024)){toast("Каждое изображение должно быть не больше 64 МБ");return}const count=state.customImages.length+selected.length;state.customImages=[...state.customImages,...selected].slice(0,max);if(count>max)toast(`Можно добавить не более ${max} изображений`);document.getElementById("customImageInput").value="";renderCustomImages()}
     function removeCustomImage(index){state.customImages=state.customImages.filter((_,i)=>i!==Number(index));renderCustomImages()}
-    async function updateCustomPrice(){const revision=++quoteRevision;const box=document.getElementById("customPrice"),details=document.getElementById("customPriceDetails"),config=customModel();if(!box||!details)return;details.textContent="Цена зависит от длительности и разрешения.";if((config?.genjutsu||config?.workflow==="edit")&&!state.customVideoMeta){box.textContent="Добавьте видео";return}box.textContent="Расчёт…";try{const estimate=await customEstimate();if(revision===quoteRevision)box.textContent=formatTokens(estimate)}catch{if(revision===quoteRevision)box.textContent="Цена недоступна"}}
+    async function updateCustomPrice(){
+      const revision=++quoteRevision;
+      const box=document.getElementById("customPrice"),details=document.getElementById("customPriceDetails"),config=customModel();
+      if(!box||!details||!config)return;
+      details.textContent="Цена зависит от длительности и разрешения.";
+      if(config.wan?config.clips===1&&!state.wanSeconds:(config.genjutsu||config.workflow==="edit")&&!state.customVideoMeta){
+        box.textContent="Добавьте видео";return
+      }
+      box.textContent="Расчёт…";
+      try{const estimate=await customEstimate();if(revision===quoteRevision)box.textContent=formatTokens(estimate)}
+      catch{if(revision===quoteRevision)box.textContent="Цена недоступна"}
+    }
     function setCustomType(type){if(!CUSTOM_MODELS[type])return;state.customType=type;renderCustomControls()}
     function setMode(mode){
       state.mode=mode;
@@ -338,9 +390,12 @@
       const modelKey=document.getElementById("modelSelect").value,config=customModel(),prompt=document.getElementById("customPrompt").value.trim();
       if(!prompt){updateGenerateAvailability();return}
       if(!await ensureAuthenticated())return;
-      if(!config?.genjutsu&&!config?.seedance){toast("Фото-модель будет подключена следующим этапом");return}
+      if(!config?.genjutsu&&!config?.seedance&&!config?.wan){toast("Фото-модель будет подключена следующим этапом");return}
+      const clips=[...document.getElementById("wanVideos").files],sounds=[...document.getElementById("wanAudio").files];
+      if(state.measuringWan)return;
+      if(config.clips===1&&!clips.length){toast("Добавьте исходное видео");return}
       if((config.genjutsu||config.requiresVideo)&&!state.customVideo){toast("Добавьте исходное видео");return}
-      if(config.requiresMedia&&!state.customVideo&&!state.customImages.length){toast("Добавьте изображение или видео-референс");return}
+      if(config.requiresMedia&&!state.customVideo&&!state.customImages.length&&!clips.length&&!sounds.length){toast("Добавьте материалы");return}
       if(state.customImages.length<config.minImages){toast(`Добавьте минимум ${config.minImages} изображение`);return}
       if(config.restyle&&!document.getElementById("presetSelect").value){toast("Выберите стиль Restyle");return}
       await loadAccount();
@@ -354,9 +409,11 @@
       button.textContent="Загружаем материалы...";
       try{
         const videoUrl=state.customVideo?(await uploadPhotos([state.customVideo]))[0]:null;
+        const wanFiles=config.wan?{video_urls:await uploadPhotos(clips),audio_urls:await uploadPhotos(sounds),end_only:document.getElementById("wanPosition").value==="end"}:{};
         const imageUrls=state.customImages.length?await uploadPhotos(state.customImages):[];
         button.textContent="Проверяем цену...";
-        const result=await apiRequest("/api/custom-generations",{method:"POST",body:{init_data:telegramInitData,model_key:modelKey,prompt,video_url:videoUrl,image_urls:imageUrls,resolution:document.getElementById("resolutionSelect").value,duration:Number(document.getElementById("durationSelect").value),aspect_ratio:document.getElementById("ratioSelect").value||"16:9",bitrate_mode:document.getElementById("bitrateSelect").value,output_format:document.getElementById("outputFormatSelect").value,generate_audio:document.getElementById("generateAudioOption").checked,preset_id:config.restyle?document.getElementById("presetSelect").value:null}});
+        const result=await apiRequest("/api/custom-generations",{method:"POST",body:{...wanFiles,init_data:telegramInitData,model_key:modelKey,prompt,video_url:videoUrl,image_urls:imageUrls,resolution:document.getElementById("resolutionSelect").value,duration:Number(document.getElementById("durationSelect").value),aspect_ratio:document.getElementById("ratioSelect").value||"16:9",bitrate_mode:document.getElementById("bitrateSelect").value,output_format:document.getElementById("outputFormatSelect").value,generate_audio:document.getElementById("generateAudioOption").checked,preset_id:config.restyle?document.getElementById("presetSelect").value:null}});
+        resetWan();
         state.balance=Number(result.balance_tokens??state.balance);applyUser();clearCustomVideo();state.customImages=[];renderCustomImages();
         toast(`Генерация запущена. Списано ${formatTokens(result.charged_tokens)}`);navigate("history");
       }catch(error){
