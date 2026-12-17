@@ -41,6 +41,7 @@ export function socialServer(env, request = fetch) {
       { method: "POST", body });
     if (!token.access_token || token.error || (token.state && token.state !== attempt.state)) throw Error("Invalid exchange");
     let subject;
+    let name = vk ? "VK ID" : "Яндекс ID";
     if (vk) {
       subject = token.user_id;
     } else {
@@ -48,6 +49,8 @@ export function socialServer(env, request = fetch) {
         { headers: { Authorization: "OAuth " + token.access_token } });
       if (profile.client_id !== YANDEX_CLIENT_ID) throw Error("Wrong audience");
       subject = profile.id;
+      name = [profile.real_name, [profile.first_name, profile.last_name].filter(Boolean).join(" "),
+        profile.display_name, profile.login].find(value => typeof value === "string" && value.trim())?.trim().slice(0, 120) || name;
     }
     if (!/^[1-9]\d{0,24}$/.test(String(subject))) throw Error("Missing subject");
     // Never use a provider-supplied email to take over an existing email account.
@@ -56,9 +59,17 @@ export function socialServer(env, request = fetch) {
     const result = await json("http://redaktop-api-gw:8000/auth/v1/admin/generate_link", {
       method: "POST",
       headers: { apikey: SERVICE_ROLE_KEY, Authorization: "Bearer " + SERVICE_ROLE_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "magiclink", email, data: { full_name: vk ? "VK ID" : "Яндекс ID" } }),
+      body: JSON.stringify({ type: "magiclink", email, data: { full_name: name } }),
     });
     if (result.email !== email || !result.hashed_token) throw Error("Invalid handoff");
+    // Existing users can retain the original placeholder on magic-link login.
+    if (!vk && result.id && name !== "Яндекс ID" && result.user_metadata?.full_name !== name) {
+      await json("http://redaktop-api-gw:8000/auth/v1/admin/users/" + encodeURIComponent(result.id), {
+        method: "PUT",
+        headers: { apikey: SERVICE_ROLE_KEY, Authorization: "Bearer " + SERVICE_ROLE_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ user_metadata: { full_name: name } }),
+      });
+    }
     return result.hashed_token;
   }
   const server = createServer(async (req, res) => {

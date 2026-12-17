@@ -28,11 +28,16 @@ for (const provider of ["vk", "yandex"]) {
     const accounts = [];
     const get = await serve(t, env, async (url, opts) => {
       if (url.startsWith("http://redaktop-api-gw:")) {
-        const { email } = JSON.parse(opts.body);
+        if (opts.method === "PUT") {
+          assert.equal(JSON.parse(opts.body).user_metadata.full_name, "Иван Краснов");
+          return Response.json({});
+        }
+        const { email, data } = JSON.parse(opts.body);
+        if (provider === "yandex") assert.equal(data.full_name, "Иван Краснов");
         accounts.push(email);
-        return Response.json({ email, hashed_token: "one-time" });
+        return Response.json({ id: "77", email, hashed_token: "one-time" });
       }
-      if (url.startsWith("https://login.yandex.ru/")) return Response.json({ id: "77", client_id: "42" });
+      if (url.startsWith("https://login.yandex.ru/")) return Response.json({ id: "77", client_id: "42", real_name: "Иван Краснов" });
       const params = opts.body;
       assert.equal(createHash("sha256").update(params.get("code_verifier")).digest("base64url"), challenge);
       if (provider === "vk") assert.equal(params.get("device_id"), "device");
