@@ -1,9 +1,23 @@
 (function () {
-  window.createWebsiteAuth = function ({ auth, openModal, closeModal, onSession, platformSignOut, telegramSignIn, loadProviders = async () => ({}) }) {
+  window.createWebsiteAuth = function ({ auth, openModal, closeModal, onSession, platformSignOut, telegramSignIn, socialBase, loadProviders = async () => ({}) }) {
     let mode = "sign-in";
     let revision = 0;
     let session = null;
     let googleEnabled = false;
+    const socialNames = { yandex: "Яндекс ID", vk: "VK ID" };
+    const social = new Set();
+    if (socialBase && location.origin === "https://redaktop.pro") {
+      fetch(socialBase + "/providers", { signal: AbortSignal.timeout(6000) })
+        .then(response => response.ok ? response.json() : [])
+        .then(ids => {
+          for (const id of Object.keys(socialNames)) {
+            if (!Array.isArray(ids) || !ids.includes(id)) continue;
+            social.add(id);
+            const button = document.getElementById("social-" + id);
+            if (button) button.hidden = false;
+          }
+        }).catch(() => {});
+    }
     const providersReady = Promise.resolve().then(loadProviders).then(settings => {
       googleEnabled = settings?.external?.google === true;
       const button = document.getElementById("websiteGoogleLogin");
@@ -55,6 +69,9 @@
             ${needsPassword ? `<label><span>${mode === "recovery" ? "Новый пароль" : "Пароль"}</span><input class="input" type="password" name="password" autocomplete="${mode === "sign-in" ? "current-password" : "new-password"}" ${mode === "sign-in" ? "" : 'minlength="8"'} required></label>` : ""}
             <p class="auth-message" id="websiteAuthMessage" role="status" hidden></p>
             <button type="submit" class="button primary full">${buttonText}</button>
+            ${mode === "sign-in" || mode === "sign-up" ? Object.entries(socialNames).map(([id, name]) =>
+              `<button type="button" class="button secondary full" id="social-${id}" ${social.has(id) ? "" : "hidden"}>Продолжить с ${name}</button>`
+            ).join("") : ""}
             ${mode === "sign-in" || mode === "sign-up" ? `<button type="button" class="button secondary full" id="websiteGoogleLogin" ${googleEnabled ? "" : "hidden"}><i data-lucide="globe"></i>Продолжить с Google</button>` : ""}
             <div class="auth-links">
               ${mode === "sign-in" ? '<button type="button" data-auth-mode="sign-up">Создать аккаунт</button><button type="button" data-auth-mode="reset">Забыли пароль?</button><button type="button" id="websiteTelegramLogin">Войти через Telegram</button>' : ""}
@@ -92,6 +109,11 @@
         button.onclick = () => show(button.dataset.authMode, "", emailInput?.value || "");
       });
       form.querySelector("#websiteTelegramLogin")?.addEventListener("click", telegramSignIn);
+      for (const id of Object.keys(socialNames)) {
+        form.querySelector("#social-" + id)?.addEventListener("click", () => {
+          if (social.has(id)) location.assign(socialBase + "/" + id + "/start");
+        });
+      }
       form.onsubmit = event => {
         event.preventDefault();
         const credentials = { email: emailInput?.value.trim(), password: form.elements.namedItem("password")?.value };
@@ -126,8 +148,25 @@
     }
 
     async function init() {
-      await providersReady;
       const url = new URL(location.href);
+      const socialResult = url.searchParams.get("social");
+      if (socialResult && socialBase) {
+        url.searchParams.delete("social");
+        history.replaceState(null, "", url);
+        try {
+          if (socialResult !== "finish") throw Error();
+          const response = await fetch(socialBase + "/finish", {
+            method: "POST", credentials: "include", signal: AbortSignal.timeout(10000),
+          });
+          if (!response.ok) throw Error();
+          const { token_hash } = await response.json();
+          const { data, error } = await auth.verifyOtp({ type: "email", token_hash });
+          if (error || !data.session) throw Error();
+        } catch {
+          show("sign-in", "Вход отменён или время ожидания истекло. Попробуйте ещё раз.");
+        }
+      }
+      await providersReady;
       const recovery = url.searchParams.get("auth") === "recovery";
       const hasCallbackError = url.searchParams.has("error") || new URLSearchParams(url.hash.slice(1)).has("error");
       auth.onAuthStateChange((event, nextSession) => {

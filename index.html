@@ -475,7 +475,7 @@
     }
     const identityKey=()=>telegramInitData||webSessionToken||activeWebsiteSession()?.user.id||"";
     const websiteAuth=createWebsiteAuth({
-      auth:db.auth,openModal,closeModal,
+      auth:db.auth,openModal,closeModal,socialBase:SUPABASE_URL+"/social",
       loadProviders:async()=>{
         const response=await fetch(`${SUPABASE_URL}/auth/v1/settings`,{headers:{apikey:SUPABASE_KEY},signal:AbortSignal.timeout(6000)});
         if(!response.ok)throw new Error("Auth settings unavailable");
@@ -488,6 +488,7 @@
         if(!telegramInitData&&!webSessionToken&&previous!==identityKey()){
           clearAccount();
           accountEmail=session?.user.email||"";
+          if(/^(vk|yandex)-[a-f0-9]{48}@social\.invalid$/.test(accountEmail))accountEmail=accountEmail.startsWith("vk-")?"VK ID":"Яндекс ID";
           if(session){await loadAccount();if(state.view==="history")loadHistory();if(customModel()?.restyle)loadGenjutsuPresets()}
         }
         applyUser();
