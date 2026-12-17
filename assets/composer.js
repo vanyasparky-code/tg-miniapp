@@ -5,17 +5,33 @@ const videoFamilies = {
   Genjutsu: {genjutsu_motion:"Перенос движения", genjutsu_object:"Замена объекта", genjutsu_restyle:"Стилизация"}
 };
 
+const registeredFamilies={photo:new Map(),video:new Map()};
+async function loadPublishedModels(){
+  const response=await fetch(API_BASE_URL+"/api/models",{signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw Error("Models unavailable");
+  const rows=await response.json();
+  for(const item of rows){
+    const groups=registeredFamilies[item.kind];
+    if(!groups.has(item.label))groups.set(item.label,{});
+    groups.get(item.label)[item.key]=[item.mode,item.duration?item.duration+" с":"",item.resolution,item.ratio].filter(Boolean).join(" · ");
+    const count=Number(item.image);
+    CUSTOM_MODELS[item.kind][item.key]={...item,registered:true,minImages:count,maxImages:count,requiresPrompt:true,note:""};
+  }
+  if(rows.length)syncModelControls(CUSTOM_MODELS[state.customType],document.getElementById("modelSelect").value);
+}
 function syncModelControls(models,key) {
   const family=document.getElementById("familySelect");
   const mode=document.getElementById("workflowSelect");
   const config=models[key], video=state.customType==="video";
-  const group=config.wan?"Happy Wan":config.seedance?"Seedance "+config.version:"Genjutsu";
-  document.getElementById("workflowField").hidden=!video || Object.keys(videoFamilies[group]).length===1;
-  family.replaceChildren(...(video ? Object.keys(videoFamilies).map(name=>new Option(name,name))
-    : Object.entries(models).map(([id,item])=>new Option(item.label,id))));
-  family.value=video?group:key;
-  if(!video)return;
-  mode.replaceChildren(...Object.entries(videoFamilies[group]).map(([id,label])=>new Option(label,id)));
+  const groups=registeredFamilies[state.customType];
+  const group=config.registered?"api:"+config.label:config.wan?"Happy Wan":config.seedance?"Seedance "+config.version:"Genjutsu";
+  const modes=config.registered?groups.get(config.label):video?videoFamilies[group]:{};
+  document.getElementById("workflowField").hidden=!config.registered&&Object.keys(modes).length<2;
+  const builtin=video?Object.keys(videoFamilies).map(name=>new Option(name,name))
+    :Object.entries(models).filter(([,item])=>!item.registered).map(([id,item])=>new Option(item.label,id));
+  family.replaceChildren(...Array.from(groups.keys(),name=>new Option(name,"api:"+name)),...builtin);
+  family.value=video||config.registered?group:key;
+  mode.replaceChildren(...Object.entries(modes).map(([id,label])=>new Option(label,id)));
   mode.value=key;
 }
 
@@ -43,8 +59,8 @@ function prepareComposer() {
   }
   document.getElementById("familySelect").onchange=event=>{
     const name=event.target.value;
-    choose(state.customType==="video"?Object.keys(videoFamilies[name])[0]:name);
-    if(state.customType==="video")advanced.open=true;
+    choose(name.startsWith("api:")?Object.keys(registeredFamilies[state.customType].get(name.slice(4)))[0]:state.customType==="video"?Object.keys(videoFamilies[name])[0]:name);
+    if(state.customType==="video"||name.startsWith("api:"))advanced.open=true;
   };
   mode.onchange=()=>choose(mode.value);
   ["customVideoField","wanClips","customReferencesField","wanFrame","wanSounds"].forEach(id => media.lastElementChild.append(document.getElementById(id)));
@@ -96,7 +112,7 @@ function updateComposer() {
 
 function updateGenerateAvailability() {
   const config = customModel();
-  const supported = Boolean(config?.seedance || config?.genjutsu || config?.wan);
+  const supported = Boolean(config?.registered || config?.seedance || config?.genjutsu || config?.wan);
   const generate = document.getElementById("customGenerateButton");
   generate.disabled = !supported || !document.getElementById("customPrompt").value.trim() || Boolean(state.customSubmitting) || state.measuringWan;
   generate.title = !supported ? "Фото-модель будет подключена следующим этапом" : "";

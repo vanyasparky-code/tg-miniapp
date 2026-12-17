@@ -3235,6 +3235,7 @@ async function refundCustomGenerationTokens(generation, reason) {
 }
 
 function buildCustomGenerationPayload(generation) {
+  if(generation.model_snapshot)return registry.payload(generation.model_snapshot,generation.prompt,generation.image_urls);
   const model = CUSTOM_VIDEO_MODELS[generation.model_key];
   const imageUrls = Array.isArray(generation.image_urls)
     ? generation.image_urls
@@ -3331,10 +3332,14 @@ function buildCustomGenerationPayload(generation) {
   return payload;
 }
 
+function deliverCustom(generation,url){
+  if(generation.model_snapshot?.kind!=="photo")return sendTelegramVideo(generation.telegram_user_id,url);
+  if(generation.telegram_user_id)return telegramApi("sendPhoto",{chat_id:generation.telegram_user_id,photo:url});
+}
 async function processCustomGeneration(generation) {
   if (generation.status === "completed" && generation.result_url) {
     if (!generation.bot_message_sent) {
-      await sendTelegramVideo(generation.telegram_user_id, generation.result_url);
+      await deliverCustom(generation,generation.result_url);
       await supabase
         .from("custom_generations")
         .update({
@@ -3439,7 +3444,7 @@ async function processCustomGeneration(generation) {
   }
 
   try {
-    await sendTelegramVideo(generation.telegram_user_id, resultUrl);
+    await deliverCustom(generation,resultUrl);
     await supabase
       .from("custom_generations")
       .update({
@@ -4950,10 +4955,34 @@ async function measureWan(model,input,identity){
   return {media,duration:Number(seconds.toFixed(6))};
 }
 
+const registry=require("./deploy/firstvds/admin/model.cjs");
+async function publishedModels(key){
+  let q=supabase.from("generation_models").select("id,revision,config").eq("published",true);
+  if(key){
+    if(!/^api_[a-f0-9-]{36}_\d+$/.test(key))throw createHttpError("Invalid model",400);
+    q=q.eq("id",key.split("_")[1]);
+  }
+  const {data,error}=await q;
+  if(error)throw createHttpError("Каталог моделей недоступен",503);
+  const models=data.filter(row=>!registry.validate(row.config)).map(row=>({
+    key:"api_"+row.id+"_"+row.revision,config:row.config
+  }));
+  if(!key)return models;
+  const active=models.find(m=>m.key===key);
+  if(!active)throw createHttpError("Модель изменилась. Обновите страницу.",409);
+  return active.config;
+}
+function modelPrice(c){
+  return {...calculateGenerationRetailPrice(registry.cost(c),100),billableDurationSeconds:c.duration};
+}
 async function createPaidCustomGeneration(telegramUser, input) {
   const user = await upsertPlatformUser(telegramUser);
   const modelKey = String(input?.model_key || "").trim();
-  const model = Object.hasOwn(CUSTOM_VIDEO_MODELS,modelKey) && CUSTOM_VIDEO_MODELS[modelKey];
+  const snapshot=modelKey.startsWith("api_")?await publishedModels(modelKey):null;
+  if(snapshot&&input.video_url)throw createHttpError("Некорректный вход",400);
+  const model=snapshot?{workflow:"registry",modelId:snapshot.path,requiresPrompt:true,
+    minImages:Number(Boolean(snapshot.image)),maxImages:Number(Boolean(snapshot.image))}
+    :Object.hasOwn(CUSTOM_VIDEO_MODELS,modelKey) && CUSTOM_VIDEO_MODELS[modelKey];
 
   if (!model) {
     throw createHttpError(
@@ -4963,7 +4992,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
     );
   }
 
-  const resolution = String(input?.resolution || "720p").trim();
+  const resolution = snapshot?snapshot.resolution||"default":String(input?.resolution || "720p").trim();
   const isSeedance = Boolean(model.workflow);
   const allowedResolutions = isSeedance
     ? model.version === "2.0"
@@ -4971,7 +5000,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
       : ["480p", "720p", "1080p"]
     : Object.keys(GENJUTSU_RATES_USD);
 
-  if (!allowedResolutions.includes(resolution)) {
+  if (!snapshot&&!allowedResolutions.includes(resolution)) {
     throw createHttpError(
       `Выберите разрешение ${allowedResolutions.join(", ")}`,
       400,
@@ -5065,7 +5094,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
   }
 
   const requestedDuration = Number(input?.duration ?? 5);
-  const duration = model.workflow==="video_edit"?Math.ceil(video.duration):model.workflow === "seedance_edit"
+  const duration = snapshot?snapshot.duration:model.workflow==="video_edit"?Math.ceil(video.duration):model.workflow === "seedance_edit"
     ? Math.max(
         SEEDANCE_DURATION_MIN,
         Math.min(30, Math.ceil(video.duration || SEEDANCE_DURATION_MIN))
@@ -5075,7 +5104,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
       : Math.ceil(Math.min(video.duration, 30));
 
   if (
-    isSeedance && !model.wan &&
+    isSeedance && !model.wan && !snapshot &&
     model.workflow !== "seedance_edit" &&
     (!Number.isInteger(duration) ||
       duration < SEEDANCE_DURATION_MIN ||
@@ -5088,7 +5117,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
     );
   }
 
-  const aspectRatio = String(input?.aspect_ratio || "16:9");
+  const aspectRatio = snapshot?snapshot.ratio||"16:9":String(input?.aspect_ratio || "16:9");
   if(model.wan && aspectRatio!=="auto"&&!SEEDANCE_ASPECT_RATIOS.includes(aspectRatio))
     throw createHttpError("Некорректный формат",400);
 
@@ -5105,9 +5134,9 @@ async function createPaidCustomGeneration(telegramUser, input) {
   }
 
   const bitrateMode = input?.bitrate_mode === "standard" ? "standard" : "high";
-  const outputFormat = input?.output_format === "mov" ? "mov" : "mp4";
+  const outputFormat = snapshot?snapshot.kind==="photo"?"image":"mp4":input?.output_format === "mov" ? "mov" : "mp4";
   const generateAudio = input?.generate_audio !== false;
-  const pricing = model.wan?wanPricing(model,video.duration,duration,resolution):isSeedance
+  const pricing = snapshot?modelPrice(snapshot):model.wan?wanPricing(model,video.duration,duration,resolution):isSeedance
     ? calculateSeedancePricing({
         version: model.version,
         inputVideoSeconds: video.duration,
@@ -5142,6 +5171,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
     user_id: user.id,
     telegram_user_id: user.telegram_user_id,
     model_key: modelKey,
+    ...(snapshot?{model_snapshot:snapshot}:{}),
     model_id: model.modelId,
     status: "failed",
     prompt: prompt || null,
@@ -5251,7 +5281,7 @@ async function getPlatformHistory(identity) {
     supabase
       .from("custom_generations")
       .select(
-        "id, created_at, model_key, status, charged_tokens, image_urls, video_url, result_url"
+        "id, created_at, model_key, model_snapshot, status, charged_tokens, image_urls, video_url, result_url"
       )
       .eq(historyOwnerColumn(owner, "custom"), owner.id)
       .order("created_at", { ascending: false })
@@ -5305,8 +5335,9 @@ async function getPlatformHistory(identity) {
     kind: "custom",
     created_at: generation.created_at,
     template_slug:
-      CUSTOM_VIDEO_MODELS[generation.model_key]?.label || generation.model_key,
-    title: "Видео, созданное с нуля",
+      generation.model_snapshot?.label || CUSTOM_VIDEO_MODELS[generation.model_key]?.label || generation.model_key,
+    media_kind:generation.model_snapshot?.kind||"video",
+    title: generation.model_snapshot?.label || "Видео, созданное с нуля",
     status: generation.status,
     paid: true,
     price_rub: generation.charged_tokens,
@@ -5328,7 +5359,7 @@ async function getOwnedHistoryVideo(owner, kind, itemId) {
   const videoColumn = kind === "custom" ? "result_url" : "video_url";
   const query = supabase
     .from(table)
-    .select(`id, status, telegram_user_id, ${videoColumn}`)
+    .select(`id, status, telegram_user_id, ${videoColumn}${kind==="custom"?",output_format":""}`)
     .eq("id", String(itemId))
     .eq(historyOwnerColumn(owner, kind), owner.id);
   if (kind !== "custom") query.eq("paid", true);
@@ -5344,7 +5375,8 @@ async function getOwnedHistoryVideo(owner, kind, itemId) {
     throw createHttpError("Готовое видео не найдено", 404, "VIDEO_NOT_READY");
   }
 
-  return String(videoUrl);
+  const ext=data.output_format==="image"?(String(videoUrl).match(/\.(png|webp|jpe?g)(?:\?|$)/i)?.[1]||"jpg"):"mp4";
+  return {url:String(videoUrl),ext};
 }
 
 function publicRequestBaseUrl(req) {
@@ -5353,7 +5385,7 @@ function publicRequestBaseUrl(req) {
 
 async function streamHistoryVideo(req, res, downloadToken) {
   const payload = verifyHistoryDownloadToken(downloadToken);
-  const videoUrl = await getOwnedHistoryVideo(
+  const {url:videoUrl,ext} = await getOwnedHistoryVideo(
     { id: payload.user_id, web: payload.web === true },
     payload.kind,
     payload.item_id
@@ -5377,7 +5409,7 @@ async function streamHistoryVideo(req, res, downloadToken) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader(
     "Content-Disposition",
-    `attachment; filename="redaktop-${payload.item_id}.mp4"`
+    `attachment; filename="redaktop-${payload.item_id}.${ext}"`
   );
 
   await new Promise((resolve, reject) => {
@@ -5423,6 +5455,14 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
   }
 
   try {
+    if(requestUrl.pathname==="/api/models"&&req.method==="GET"){
+      const rows=await publishedModels();
+      sendJsonResponse(res,200,rows.map(({key,config:c})=>({
+        key,label:c.label,mode:c.mode,kind:c.kind,image:Boolean(c.image),
+        duration:c.duration,resolution:c.resolution,ratio:c.ratio,tokens:modelPrice(c).priceTokens
+      })));
+      return true;
+    }
     if (requestUrl.pathname === "/api/catalog" && req.method === "GET") {
       sendJsonResponse(res, 200, await getPlatformCatalog());
       return true;
@@ -5430,6 +5470,10 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
 
     if (requestUrl.pathname === "/api/estimate" && req.method === "POST") {
       const {model_key, resolution, aspect_ratio, seconds, duration} = await readJsonRequest(req);
+      if(typeof model_key==="string"&&model_key.startsWith("api_")){
+        sendJsonResponse(res,200,{tokens:modelPrice(await publishedModels(model_key)).priceTokens});
+        return true;
+      }
       if(typeof model_key!=="string"||!Object.hasOwn(CUSTOM_VIDEO_MODELS,model_key)||
           !Number.isFinite(seconds)||seconds<0||seconds>86400||
           !Number.isFinite(duration)||duration<0||duration>60||
@@ -5495,7 +5539,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
       const body = await readJsonRequest(req);
       const owner = await getPlatformOwner(await resolvePlatformIdentity(req, body));
       const kind = body.kind === "custom" ? "custom" : "template";
-      await getOwnedHistoryVideo(owner, kind, body.item_id);
+      const {ext}=await getOwnedHistoryVideo(owner, kind, body.item_id);
       const token = createHistoryDownloadToken(
         owner,
         kind,
@@ -5503,7 +5547,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
       );
       sendJsonResponse(res, 200, {
         download_url: `${publicRequestBaseUrl(req)}/api/history-file?token=${encodeURIComponent(token)}`,
-        file_name: `redaktop-${body.item_id}.mp4`,
+        file_name: `redaktop-${body.item_id}.${ext}`,
         expires_in: HISTORY_DOWNLOAD_MAX_AGE_SECONDS,
       });
       return true;

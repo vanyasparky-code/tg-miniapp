@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REDAKTOP | Шаблоны</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:24px;color:#fafafa;background:#101012;font:15px system-ui}
+header,nav,summary,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #38383d;padding-bottom:18px}strong{color:#ff545e;font-size:20px}
+aside,small,label{color:#babad0}aside,nav{margin:18px 0}main{display:grid;grid-template-columns: minmax(270px,2fr) minmax(0,3fr);gap:28px}
+button,input,textarea,select{font:inherit;background:#202025;color:inherit;padding:10px 12px;border:1px solid #414147;border-radius:6px;max-width:100%}
+button{cursor:pointer}button:hover,button[aria-current=true]{border-color:#ff6570;background:#321f25}
+header button,footer button{margin-left:auto;background:#bb2635;color:white;font-weight:600}
+nav input{flex:1;min-width:120px}section button{width:100%;display:flex;align-items:center;text-align:left;gap:14px;margin-bottom:8px;overflow-wrap:anywhere}
+img{width:54px;height:68px;object-fit:cover;border-radius:4px}small{display:block;margin-top:5px}
+label{display:block;margin:12px 0}label input:not([type=checkbox]),textarea,form select{display:block;width:100%;margin-top:5px;color:white}
+textarea{resize:vertical}summary{cursor:pointer;color:#ff949c}footer{position:sticky;bottom:0;background:#101012;padding:10px 0;border-top:1px solid #38383d}
+output{color:#ffd69c;max-width:70%}h2{font-size:20px;margin-top:0}
+@media(max-width:740px){main{grid-template-columns:1fr}section{max-height:32vh;overflow:auto}body{padding:14px}}
+</style>
+<header><strong>REDAKTOP</strong> Шаблоны<a style="color:white" href="/models">Модели</a><button id="new">+ Создать шаблон</button></header>
+<aside id="stats">Загрузка…</aside>
+<main><div><nav><input id="q" type="search" placeholder="Поиск шаблонов"><select id="filter" aria-label="Статус"><option value="">Все</option><option value="true">Активные</option><option value="false">Скрытые</option></select></nav><section></section></div>
+<form hidden><h2></h2>
+<label id="base">Образец<select name="source"></select></label>
+<small id="model"></small>
+<label>Название<input name="title" required maxlength="140"></label>
+<label>Код шаблона<input name="slug" required pattern="[a-z0-9_\-]{1,80}" placeholder="new_template"></label>
+<label>Описание<textarea name="description" rows="3"></textarea></label>
+<label>Обложка<input name="cover_url" type="url"></label>
+<label>Видеопревью<input name="preview_video_url" type="url"></label>
+<label>Исходное видео<input name="source_video_url" type="url"></label>
+<details><summary>Промпты</summary>
+<label>Видео<textarea name="video_prompt" rows="9"></textarea></label>
+<label>Фото<textarea name="photo_prompt" rows="6"></textarea></label></details>
+<label>Цена, ₽<input type="number" name="price_rub" min="1" max="1000000" required></label>
+<label><input type="checkbox" name="is_active"> Опубликован</label>
+<footer><output role="status"></output><button>Сохранить</button></footer></form></main>
+<script>
+const $=s=>document.querySelector(s),form=$('form'),f=form.elements,msg=$('output');
+let rows=[],current,creating=false,dirty=false,busy=false;
+function list(){
+ const box=$('section');box.replaceChildren();
+ for(const r of rows){
+  if($('#filter').value&&String(r.is_active)!==$('#filter').value)continue;
+  if(![r.title,r.slug,r.video_model].join(' ').toLowerCase().includes($('#q').value.trim().toLowerCase()))continue;
+  const b=document.createElement('button'),t=document.createElement('div'),s=document.createElement('small');
+  if(r.cover_url){const img=new Image();img.alt='';img.src=r.cover_url;b.append(img)}
+  t.textContent=r.title;s.textContent=(r.is_active?'Активен':'Скрыт')+' · '+r.price_rub+' ₽';t.append(s);b.append(t);
+  b.setAttribute('aria-current',String(!creating&&r===current));b.onclick=()=>openRow(r,false);box.append(b)
+ }
+ if(!box.children.length)box.textContent='Нет совпадений'
+}
+function openRow(r,create){
+ if(!r||busy||dirty&&!confirm('Отменить несохранённые изменения?')){if(current)f.source.value=current.slug;return}
+ current=r;creating=create;dirty=false;form.hidden=false;msg.textContent='';
+ $('#base').hidden=!create;$('#base').style.display=create?'block':'none';
+ $('h2').textContent=create?'Новый шаблон':'Редактирование';
+ $('#model').textContent=(r.video_model||'Стандартная модель')+' · Фото: '+r.required_photo_count;
+ for(const el of f)if(el.name)el.value=r[el.name]??'';
+ f.source.value=r.slug;f.slug.readOnly=!create;f.is_active.disabled=create;f.is_active.checked=!create&&r.is_active;
+ if(create){f.slug.value='';f.title.value=r.title+' (копия)'}
+ $('footer button').textContent=create?'Создать черновик':'Сохранить';list()
+}
+async function load(slug){
+ const res=await fetch('/templates');if(!res.ok)throw Error();
+ rows=await res.json();$('#stats').textContent='Всего: '+rows.length+' · Активных: '+rows.filter(r=>r.is_active).length;
+ f.source.replaceChildren(...rows.map(r=>new Option(r.title,r.slug)));busy=false;
+ openRow(rows.find(r=>r.slug===slug)||rows[0],false)
+}
+$('#new').onclick=()=>openRow(current||rows[0],true);
+f.source.onchange=()=>openRow(rows.find(r=>r.slug===f.source.value),true);
+$('#q').oninput=$('#filter').onchange=list;
+form.oninput=e=>{if(e.target!==f.source){dirty=true;msg.textContent=''}};
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
+form.onsubmit=async e=>{
+ e.preventDefault();if(busy)return;
+ const d=Object.fromEntries(new FormData(form));
+ Object.assign(d,{action:creating?'create':'update',version:current.version,is_active:f.is_active.checked,price_rub:Number(d.price_rub)});
+ if((d.is_active||current.is_active&&!creating)&&!confirm('Применить изменения на рабочем сайте?'))return;
+ busy=true;form.inert=true;msg.textContent='Сохранение…';
+ try{
+  const res=await fetch('/templates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+  if(!res.ok){msg.textContent=res.status===409?'Код занят или данные изменились. Обновите страницу.':res.status===400?'Проверьте поля и HTTPS-ссылки REDAKTOP.':'Не удалось сохранить';return}
+  dirty=false;await load(d.slug);msg.textContent='Сохранено'
+ }catch{msg.textContent='Проверьте подключение и обновите страницу'}finally{busy=false;form.inert=false}
+};
+load().catch(()=>$('#stats').textContent='Не удалось загрузить шаблоны')
+</script></html>

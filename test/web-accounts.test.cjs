@@ -6,6 +6,33 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 
+test("Published models pin price, endpoint and payload; stale revisions cannot charge",async()=>{
+  const {context,database}=workerFixture();
+  const id="11111111-1111-1111-1111-111111111111";
+  const config={kind:"photo",path:"example/photo",label:"Photo",mode:"Text",unit:"fixed",cost:0.1,image:"",duration:0,ratio:"",resolution:"",sendDuration:false};
+  let draft,charged;
+  const query={select(){return this},eq(){return this},data:[{id,revision:1,config}]};
+  database.from=table=>table==="generation_models"?query:{
+    insert:async row=>{draft=structuredClone(row);return {}},
+    update:()=>({eq:async()=>({})})
+  };
+  database.rpc=async(name,args)=>{charged=args.p_tokens;return {data:1000-charged}};
+  context.upsertPlatformUser=async()=>({id:"profile",balance_tokens:1000});
+  const submit=()=>context.createPaidCustomGeneration({authUserId:"auth-a"},{model_key:"api_"+id+"_1",prompt:"Scene",duration:29});
+  await submit();
+  assert.equal(charged,138);
+  assert.equal(draft.output_format,"image");
+  Object.assign(config,{kind:"video",path:"example/video",duration:6,unit:"second",sendDuration:true});
+  assert.deepEqual({...context.buildCustomGenerationPayload(draft)},{prompt:"Scene"});
+  await submit();
+  assert.equal(draft.model_id,"example/video");
+  assert.equal(charged,160);
+  assert.equal(context.buildCustomGenerationPayload(draft).duration,6);
+  query.data[0].revision++;charged=null;
+  await assert.rejects(submit(),/Обновите/);
+  assert.equal(charged,null);
+});
+
 test("Happy Wan queues references at measured cost and rejects overlong input before reservation",async()=>{
   const {context,database}=workerFixture();
   const identity={authUserId:"auth-a"};
@@ -112,7 +139,7 @@ function workerFixture(authUser = { id: "auth-a", user_metadata: {} }, env = {})
     },
   };
   const context = vm.createContext({
-    require(name) { return name === "@supabase/supabase-js" ? { createClient: () => database } : require(name === "./guards.cjs" ? "../guards.cjs" : name); },
+    require(name) { return name === "@supabase/supabase-js" ? { createClient: () => database } : require(name.startsWith("./") ? "."+name : name); },
     process: { env: { BOT_TOKEN: "unit-test-only", SUPABASE_URL: "https://example.invalid", ...env } },
     Buffer, URL, console, setTimeout, clearTimeout, setInterval,
   });

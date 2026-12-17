@@ -1,0 +1,95 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>REDAKTOP | Модели</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:24px;color:#fafafa;background:#101012;font:15px system-ui}
+header,nav,summary,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #38383d;padding-bottom:18px}strong{color:#ff545e;font-size:20px}
+aside,small,label{color:#babad0}aside,nav{margin:18px 0}main{display:grid;grid-template-columns: minmax(270px,2fr) minmax(0,3fr);gap:28px}
+button,input,textarea,select{font:inherit;background:#202025;color:inherit;padding:10px 12px;border:1px solid #414147;border-radius:6px;max-width:100%}
+button{cursor:pointer}button:hover,button[aria-current=true]{border-color:#ff6570;background:#321f25}
+header button,footer button{margin-left:auto;background:#bb2635;color:white;font-weight:600}
+nav input{flex:1;min-width:120px}section button{width:100%;display:flex;align-items:center;text-align:left;gap:14px;margin-bottom:8px;overflow-wrap:anywhere}
+img{width:54px;height:68px;object-fit:cover;border-radius:4px}small{display:block;margin-top:5px}
+label{display:block;margin:12px 0}label input:not([type=checkbox]),textarea,form select{display:block;width:100%;margin-top:5px;color:white}
+textarea{resize:vertical}summary{cursor:pointer;color:#ff949c}footer{position:sticky;bottom:0;background:#101012;padding:10px 0;border-top:1px solid #38383d}
+output{color:#ffd69c;max-width:70%}h2{font-size:20px;margin-top:0}
+@media(max-width:740px){main{grid-template-columns:1fr}section{max-height:32vh;overflow:auto}body{padding:14px}}
+</style>
+
+<style>a{color:#ccc}button[data-active=true]{border-color:#ff545e}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}form{min-width:0}section button{width:100%;text-align:left;margin-bottom:8px;overflow-wrap:anywhere}#price{padding:14px 0;color:#aff2ce}footer button:first-child{background:#d52c3b}</style>
+<header><strong>REDAKTOP</strong><a href="/">Шаблоны</a> Модели <button id="add">+ Новая модель</button></header>
+<aside id="status" role="status"></aside>
+<main><section id="list"></section>
+<form id="editor">
+<h2>Higgsfield</h2>
+<div class="pair"><label>Тип<select name="kind"><option value="video">Видео</option><option value="photo">Фото</option></select></label>
+<label>Модель с версией<input name="label" required maxlength="70" placeholder="Например, Seedance 2.5"></label></div>
+<label>Режим<input name="mode" required maxlength="80" value="Текст"></label>
+<label>Путь модели из API Higgsfield<input name="path" required placeholder="alibaba/happy-wan/text-to-video" autocomplete="off"></label>
+<label>Вход<select name="image"><option value="">Текст</option><option value="image_url">Текст и фото · image_url</option><option value="image_urls">Текст и одно фото · image_urls</option><option value="start_image_url">Начальный кадр · start_image_url</option><option value="input_image">Текст и фото · input_image</option></select></label>
+<div class="pair"><label>Разрешение<select name="resolution"><option value="">По умолчанию</option><option>480p</option><option>720p</option><option>1080p</option><option>1k</option><option>2k</option><option>4k</option></select></label>
+<label>Пропорции<select name="ratio"><option value="">По умолчанию</option><option>16:9</option><option>9:16</option><option>1:1</option><option>4:3</option><option>3:4</option><option>21:9</option></select></label></div>
+<div id="timing"><label>Длительность, с<input type="number" name="duration" min="4" max="30" value="5" required></label>
+<label><input type="checkbox" name="sendDuration" checked> Передавать duration в API</label></div>
+<div class="pair"><label>Закупка, USD<input type="number" name="cost" required min="0.000001" max="1000" step="0.000001" placeholder="0.10"></label>
+<label>Расчёт<select name="unit"><option value="fixed">За результат</option><option value="second">За секунду</option></select></label></div>
+<div id="price"></div>
+<footer><button value="publish">Опубликовать</button><button id="draft" value="draft">В черновики</button><button type="button" id="copy">+ Режим</button></footer>
+<output id="message"></output>
+</form></main>
+<script>
+const $=id=>document.getElementById(id),form=$('editor'),f=form.elements;
+let row=null,rows=[];
+function update(){
+ const photo=f.kind.value==='photo';
+ $('timing').hidden=f.duration.disabled=f.unit.disabled=photo;
+ if(photo)f.unit.value='fixed';
+ const usd=Number((Number(f.cost.value)*(f.unit.value==='second'?Number(f.duration.value):1)).toFixed(6));
+ const tokens=Math.ceil((usd*100+300)/2.25);
+ $('price').textContent=usd>0?'Закупка $'+usd+' · Продажа '+tokens+' токенов ('+(tokens*2.25).toFixed(2)+' ₽)':'';
+}
+function edit(item){
+ row=item;form.reset();
+ for(const [k,v] of Object.entries(item?.config||{})){
+   if(k==='sendDuration')f[k].checked=v;else f[k].value=v;
+ }
+ $('draft').textContent=row?.published?'Снять с публикации':'Сохранить черновик';
+ $('message').textContent='';
+ update();draw();
+}
+function draw(){
+ $('list').replaceChildren(...rows.map(item=>{
+   const b=document.createElement('button'),c=item.config;
+   b.dataset.active=item.id===row?.id;
+   b.textContent=c.label+' · '+c.mode;
+   const s=document.createElement('small');
+   s.textContent=(c.kind==='photo'?'Фото':'Видео')+' · '+(item.published?'Опубликовано':'Черновик');
+   b.append(s);b.onclick=()=>edit(item);return b;
+ }));
+ $('status').textContent='Режимов опубликовано: '+rows.filter(r=>r.published).length+' из '+rows.length;
+}
+$('add').onclick=()=>edit(null);
+$('copy').onclick=()=>{row=null;f.mode.value='';f.mode.focus();$('draft').textContent='Сохранить черновик';$('message').textContent='';draw()};
+form.oninput=update;
+form.onsubmit=async e=>{
+ e.preventDefault();
+ const published=e.submitter.value==='publish';
+ if(!published&&row?.published&&!confirm('Убрать режим с сайта и сохранить как черновик?'))return;
+ const config=Object.fromEntries(new FormData(form));
+ config.path=config.path.trim().replace(/^https:\/\/(?:api|platform)\.higgsfield\.ai\//,'').replace(/^\//,'');
+ config.label=config.label.trim();config.mode=config.mode.trim();
+ config.cost=Number(config.cost);config.duration=Number(config.duration||0);config.unit=f.unit.value;
+ config.sendDuration=config.kind==='video'&&f.sendDuration.checked;
+ const data={id:row?.id,revision:row?.revision,published,config};
+ form.inert=$('list').inert=$('add').disabled=true;
+ try{
+   const r=await fetch('/models/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+   const saved=await r.json();
+   if(!r.ok)throw Error(saved.error||(r.status===409?'Режим уже существует или изменён. Обновите страницу.':'Ошибка сохранения'));
+   rows=[saved,...rows.filter(i=>i.id!==saved.id)];edit(saved);
+   $('message').textContent=published?'Опубликовано. Обновите страницу генератора.':'Черновик сохранён';
+ }catch(err){$('message').textContent=err.message}
+ finally{form.inert=$('list').inert=$('add').disabled=false}
+};
+fetch('/models/api').then(r=>r.json()).then(data=>{rows=data;edit(null)}).catch(()=>$('status').textContent='Не удалось загрузить модели');
+</script></html>
