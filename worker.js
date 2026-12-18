@@ -3235,7 +3235,7 @@ async function refundCustomGenerationTokens(generation, reason) {
 }
 
 function buildCustomGenerationPayload(generation) {
-  if(generation.model_snapshot)return registry.payload(generation.model_snapshot,generation.prompt,generation.image_urls);
+  if(generation.model_snapshot)return registry.payload(generation.model_snapshot,generation.prompt,generation.image_urls,generation.wan_media,generation.generate_audio);
   const model = CUSTOM_VIDEO_MODELS[generation.model_key];
   const imageUrls = Array.isArray(generation.image_urls)
     ? generation.image_urls
@@ -4939,8 +4939,17 @@ async function normalizeGenjutsuImageUrls(imageUrls, model, telegramUserId, auth
 
 async function measureWan(model,input,identity){
   const videos=input.video_urls??[], audio=input.audio_urls??[];
+  if(model.media){
+    const images=input.image_urls??[];
+    for(const [key,items] of [["images",images],["videos",videos],["audio",audio]]){
+      const rule=model.media[key];
+      if(!Array.isArray(items)||items.length>rule.max||((rule.required||items.length)&&items.length<rule.min))
+        throw createHttpError("Проверьте количество файлов: "+key,400);
+    }
+    if(model.media.any&&!images.length&&!videos.length&&!audio.length)throw createHttpError("Добавьте материалы",400);
+  }
   if(!Array.isArray(videos)||!Array.isArray(audio)||videos.length>model.maxVideos||audio.length>model.maxAudio||
-    (model.maxVideos===1&&videos.length!==1)||input.video_url||
+    (!model.media&&model.maxVideos===1&&videos.length!==1)||input.video_url||
     (model.workflow==="r2v"&&!videos.length&&!audio.length&&!input.image_urls?.length))
     throw createHttpError("Проверьте материалы Happy Wan",400);
   const owned=url=>identity.authUserId?validateWebUpload(url,identity.authUserId):normalizeUploadedMediaUrl(url,"Файл",identity.id);
@@ -4972,15 +4981,20 @@ async function publishedModels(key){
   if(!active)throw createHttpError("Модель изменилась. Обновите страницу.",409);
   return active.config;
 }
-function modelPrice(c){
-  return {...calculateGenerationRetailPrice(registry.cost(c),100),billableDurationSeconds:c.duration};
+function modelPrice(c,seconds=0){
+  if(c.media&&(!Number.isFinite(seconds)||seconds<0||seconds>45||(!seconds&&c.media.videos.required)))
+    throw createHttpError("Проверьте длительность исходных видео",400);
+  return {...calculateGenerationRetailPrice(registry.cost(c,seconds),100),billableDurationSeconds:registry.seconds(c,seconds)};
 }
 async function createPaidCustomGeneration(telegramUser, input) {
   const user = await upsertPlatformUser(telegramUser);
   const modelKey = String(input?.model_key || "").trim();
   const snapshot=modelKey.startsWith("api_")?await publishedModels(modelKey):null;
   if(snapshot&&input.video_url)throw createHttpError("Некорректный вход",400);
-  const model=snapshot?{workflow:"registry",modelId:snapshot.path,requiresPrompt:true,
+  const m=snapshot?.media;
+  const model=m?{workflow:"registry",modelId:snapshot.path,requiresPrompt:true,wan:true,media:m,
+    minImages:m.images.required?m.images.min:0,maxImages:m.images.max,maxVideos:m.videos.max,maxAudio:m.audio.max}
+    :snapshot?{workflow:"registry",modelId:snapshot.path,requiresPrompt:true,
     minImages:Number(Boolean(snapshot.image)),maxImages:Number(Boolean(snapshot.image))}
     :Object.hasOwn(CUSTOM_VIDEO_MODELS,modelKey) && CUSTOM_VIDEO_MODELS[modelKey];
 
@@ -5094,7 +5108,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
   }
 
   const requestedDuration = Number(input?.duration ?? 5);
-  const duration = snapshot?snapshot.duration:model.workflow==="video_edit"?Math.ceil(video.duration):model.workflow === "seedance_edit"
+  const duration = m?.edit?Math.ceil(video.duration):snapshot?snapshot.duration:model.workflow==="video_edit"?Math.ceil(video.duration):model.workflow === "seedance_edit"
     ? Math.max(
         SEEDANCE_DURATION_MIN,
         Math.min(30, Math.ceil(video.duration || SEEDANCE_DURATION_MIN))
@@ -5136,7 +5150,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
   const bitrateMode = input?.bitrate_mode === "standard" ? "standard" : "high";
   const outputFormat = snapshot?snapshot.kind==="photo"?"image":"mp4":input?.output_format === "mov" ? "mov" : "mp4";
   const generateAudio = input?.generate_audio !== false;
-  const pricing = snapshot?modelPrice(snapshot):model.wan?wanPricing(model,video.duration,duration,resolution):isSeedance
+  const pricing = snapshot?modelPrice(snapshot,video.duration):model.wan?wanPricing(model,video.duration,duration,resolution):isSeedance
     ? calculateSeedancePricing({
         version: model.version,
         inputVideoSeconds: video.duration,
@@ -5459,7 +5473,8 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
       const rows=await publishedModels();
       sendJsonResponse(res,200,rows.map(({key,config:c})=>({
         key,label:c.label,mode:c.mode,kind:c.kind,image:Boolean(c.image),
-        duration:c.duration,resolution:c.resolution,ratio:c.ratio,tokens:modelPrice(c).priceTokens
+        duration:c.duration,resolution:c.resolution,ratio:c.ratio,tokens:c.media?null:modelPrice(c).priceTokens,
+        media:c.media&&{images:c.media.images,videos:c.media.videos,audio:c.media.audio,any:c.media.any,sound:c.media.sound,edit:c.media.edit}
       })));
       return true;
     }
@@ -5471,7 +5486,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
     if (requestUrl.pathname === "/api/estimate" && req.method === "POST") {
       const {model_key, resolution, aspect_ratio, seconds, duration} = await readJsonRequest(req);
       if(typeof model_key==="string"&&model_key.startsWith("api_")){
-        sendJsonResponse(res,200,{tokens:modelPrice(await publishedModels(model_key)).priceTokens});
+        sendJsonResponse(res,200,{tokens:modelPrice(await publishedModels(model_key),seconds).priceTokens});
         return true;
       }
       if(typeof model_key!=="string"||!Object.hasOwn(CUSTOM_VIDEO_MODELS,model_key)||

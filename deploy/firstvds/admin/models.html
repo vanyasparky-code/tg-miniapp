@@ -19,7 +19,13 @@ output{color:#ffd69c;max-width:70%}h2{font-size:20px;margin-top:0}
 <style>a{color:#ccc}button[data-active=true]{border-color:#ff545e}.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}form{min-width:0}section button{width:100%;text-align:left;margin-bottom:8px;overflow-wrap:anywhere}#price{padding:14px 0;color:#aff2ce}footer button:first-child{background:#d52c3b}</style>
 <header><strong>REDAKTOP</strong><a href="/">Шаблоны</a> Модели <button id="add">+ Новая модель</button></header>
 <aside id="status" role="status"></aside>
-<main><section id="list"></section>
+<main><section id="list"></section><div>
+<details open id="importer" style="border-bottom:1px solid #38383d;padding-bottom:18px;margin-bottom:20px">
+<summary>Импорт документации API</summary>
+<label>Документация Higgsfield · один режим
+<textarea id="documentation" rows="4" placeholder="Вставьте описание с Model ID и Input JSON Schema без ключей API" spellcheck="false" autocomplete="off"></textarea></label>
+<output role="status" id="importStatus"></output>
+</details>
 <form id="editor">
 <h2>Higgsfield</h2>
 <div class="pair"><label>Тип<select name="kind"><option value="video">Видео</option><option value="photo">Фото</option></select></label>
@@ -33,24 +39,49 @@ output{color:#ffd69c;max-width:70%}h2{font-size:20px;margin-top:0}
 <label><input type="checkbox" name="sendDuration" checked> Передавать duration в API</label></div>
 <div class="pair"><label>Закупка, USD<input type="number" name="cost" required min="0.000001" max="1000" step="0.000001" placeholder="0.10"></label>
 <label>Расчёт<select name="unit"><option value="fixed">За результат</option><option value="second">За секунду</option></select></label></div>
+<div id="materials" hidden>
+<p id="limits"></p>
+<label id="billingRow">Оплачиваемые секунды<select id="billing"><option value="total">Входные видео и результат</option><option value="output">Только результат</option></select></label>
+<label id="sampleRow">Пример: входные видео, с<input type="number" id="sample" min="0" max="45" step="any" value="10"></label>
+</div>
 <div id="price"></div>
 <footer><button value="publish">Опубликовать</button><button id="draft" value="draft">В черновики</button><button type="button" id="copy">+ Режим</button></footer>
 <output id="message"></output>
-</form></main>
+</form></div></main>
 <script>
+/* IMPORTER */
 const $=id=>document.getElementById(id),form=$('editor'),f=form.elements;
-let row=null,rows=[];
+let row=null,rows=[],media=null;
 function update(){
  const photo=f.kind.value==='photo';
- $('timing').hidden=f.duration.disabled=f.unit.disabled=photo;
+ f.unit.disabled=photo;
+ $('timing').hidden=f.duration.disabled=photo||!!media?.edit;
+ f.duration.min=media?2:4;f.duration.max=media?45:30;
+ f.kind.disabled=f.image.parentElement.hidden=f.sendDuration.parentElement.hidden=!!media;
+ $('materials').hidden=!media;
+ $('billingRow').hidden=$('sampleRow').hidden=!media?.videos.max||f.unit.value!=='second';
+ $('sample').disabled=$('sampleRow').hidden;
+ $('sample').min=media?.videos.required?0.001:0;
  if(photo)f.unit.value='fixed';
- const usd=Number((Number(f.cost.value)*(f.unit.value==='second'?Number(f.duration.value):1)).toFixed(6));
+ const input=media?.videos.max?Number($('sample').value):0;
+ const seconds=(media?.edit?input:Number(f.duration.value))+($('billing').value==='total'?input:0);
+ const usd=Number((Number(f.cost.value)*(f.unit.value==='second'?seconds:1)).toFixed(6));
  const tokens=Math.ceil((usd*100+300)/2.25);
  $('price').textContent=usd>0?'Закупка $'+usd+' · Продажа '+tokens+' токенов ('+(tokens*2.25).toFixed(2)+' ₽)':'';
 }
 function edit(item){
+ form.hidden=false;
+ $('documentation').value='';$('importStatus').textContent='';
+ $('importer').open=!item;
  row=item;form.reset();
+ media=item?.config.media||null;
+ if(media){
+   $('billing').value=media.billing;
+   $('limits').textContent=[media.edit?'Длительность как у исходного видео':'',media.any?'Минимум один материал':'',
+     ...[['Фото',media.images],['Видео',media.videos],['Аудио',media.audio]].map(([label,r])=>r.max?label+': '+(r.required?r.min:0)+'–'+r.max:'')].filter(Boolean).join(' · ');
+ }
  for(const [k,v] of Object.entries(item?.config||{})){
+   if(k==='media')continue;
    if(k==='sendDuration')f[k].checked=v;else f[k].value=v;
  }
  $('draft').textContent=row?.published?'Снять с публикации':'Сохранить черновик';
@@ -68,6 +99,18 @@ function draw(){
  }));
  $('status').textContent='Режимов опубликовано: '+rows.filter(r=>r.published).length+' из '+rows.length;
 }
+$('documentation').oninput=()=>{
+ const doc=$('documentation').value;
+ if(!doc.trim()){form.hidden=false;$('importStatus').textContent='';return}
+ try{
+   const config=parseModelDoc(doc);
+   edit({config});
+   row=null;
+   $('importer').open=true;
+   $('importStatus').textContent='Новая модель: '+config.label+' · '+config.mode+' · '+(config.unit==='second'?'USD за секунду':'USD за результат');
+   f.cost.focus();
+ }catch(error){form.hidden=true;$('importStatus').textContent=error.message}
+};
 $('add').onclick=()=>edit(null);
 $('copy').onclick=()=>{row=null;f.mode.value='';f.mode.focus();$('draft').textContent='Сохранить черновик';$('message').textContent='';draw()};
 form.oninput=update;
@@ -76,12 +119,16 @@ form.onsubmit=async e=>{
  const published=e.submitter.value==='publish';
  if(!published&&row?.published&&!confirm('Убрать режим с сайта и сохранить как черновик?'))return;
  const config=Object.fromEntries(new FormData(form));
+ if(media){
+   config.kind='video';config.media={...media,billing:$('billing').value};
+   config.image='';if(media.edit)config.duration=-1;
+ }
  config.path=config.path.trim().replace(/^https:\/\/(?:api|platform)\.higgsfield\.ai\//,'').replace(/^\//,'');
  config.label=config.label.trim();config.mode=config.mode.trim();
  config.cost=Number(config.cost);config.duration=Number(config.duration||0);config.unit=f.unit.value;
  config.sendDuration=config.kind==='video'&&f.sendDuration.checked;
  const data={id:row?.id,revision:row?.revision,published,config};
- form.inert=$('list').inert=$('add').disabled=true;
+ $('importer').inert=form.inert=$('list').inert=$('add').disabled=true;
  try{
    const r=await fetch('/models/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
    const saved=await r.json();
@@ -89,7 +136,7 @@ form.onsubmit=async e=>{
    rows=[saved,...rows.filter(i=>i.id!==saved.id)];edit(saved);
    $('message').textContent=published?'Опубликовано. Обновите страницу генератора.':'Черновик сохранён';
  }catch(err){$('message').textContent=err.message}
- finally{form.inert=$('list').inert=$('add').disabled=false}
+ finally{$('importer').inert=form.inert=$('list').inert=$('add').disabled=false}
 };
-fetch('/models/api').then(r=>r.json()).then(data=>{rows=data;edit(null)}).catch(()=>$('status').textContent='Не удалось загрузить модели');
+fetch('/models/api').then(r=>r.json()).then(data=>{rows=data;draw()}).catch(()=>$('status').textContent='Не удалось загрузить модели');
 </script></html>

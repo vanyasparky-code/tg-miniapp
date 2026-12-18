@@ -3,7 +3,7 @@ import {createHash,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import pg from 'pg';
 import registry from './model.cjs';
-const models=readFileSync('models.html');
+const models=readFileSync('models.html','utf8').replace('/* IMPORTER */',()=>readFileSync('import.cjs','utf8'));
 const db = new pg.Pool({host:'supabase-db',user:'redaktop_panel',database:'postgres',max:3,connectionTimeoutMillis:4000});
 const digest = Buffer.from(process.env.ADMIN_HASH,'hex');
 if(digest.length!==32)throw Error('Missing credentials');

@@ -318,7 +318,10 @@
       document.getElementById("wanClips").hidden=!config.clips;
       document.getElementById("wanVideos").multiple=config.clips>1;
       document.getElementById("wanSounds").hidden=!config.sounds;
-      const seedance=Boolean(config.seedance||config.wan),videoEnabled=genjutsu||config.allowsVideo||config.requiresVideo,referencesEnabled=genjutsu||((seedance||config.registered)&&config.maxImages>0);
+      const seedance=Boolean(config.seedance||config.wan&&!config.registered),videoEnabled=genjutsu||config.allowsVideo||config.requiresVideo,referencesEnabled=genjutsu||((seedance||config.registered)&&config.maxImages>0);
+      const rules=config.media;
+      document.querySelector("#wanSounds span").textContent="Аудио · до "+(rules?.audio.max||10)+" файлов"+(rules?.audio.required?" · обязательно":"");
+      document.querySelector("#wanClips span").textContent="Видео · до 45 секунд суммарно"+(rules?" · до "+rules.videos.max+" файлов"+(rules.videos.required?" · обязательно":""):"");
       if(!videoEnabled&&state.customVideo)clearCustomVideo();
       if(!referencesEnabled)state.customImages=[];
       document.getElementById("customVideoField").hidden=!videoEnabled;
@@ -326,7 +329,7 @@
       document.getElementById("customPricingField").hidden=!(genjutsu||seedance||config.registered);
       document.getElementById("presetField").hidden=!config.restyle;
       document.getElementById("durationField").hidden=!(seedance&&config.workflow!=="edit");
-      document.getElementById("generateAudioField").hidden=!seedance;
+      document.getElementById("generateAudioField").hidden=!(seedance||rules?.sound);
       document.getElementById("bitrateField").hidden=!(seedance&&config.version==="2.5");
       document.getElementById("outputFormatField").hidden=!(config.seedance&&config.workflow==="text");
       document.getElementById("durationSelect").min=config.wan?2:4;
@@ -364,7 +367,7 @@
       const box=document.getElementById("customPrice"),details=document.getElementById("customPriceDetails"),config=customModel();
       if(!box||!details||!config)return;
       details.textContent="Цена зависит от длительности и разрешения.";
-      if(config.wan?config.clips===1&&!state.wanSeconds:(config.genjutsu||config.workflow==="edit")&&!state.customVideoMeta){
+      if(config.wan?(config.media?.videos.required??(config.clips===1))&&!state.wanSeconds:(config.genjutsu||config.workflow==="edit")&&!state.customVideoMeta){
         box.textContent="Добавьте видео";return
       }
       box.textContent="Расчёт…";
@@ -403,7 +406,11 @@
       if(!config?.registered&&!config?.genjutsu&&!config?.seedance&&!config?.wan){toast("Фото-модель будет подключена следующим этапом");return}
       const clips=[...document.getElementById("wanVideos").files],sounds=[...document.getElementById("wanAudio").files];
       if(state.measuringWan)return;
-      if(config.clips===1&&!clips.length){toast("Добавьте исходное видео");return}
+      if(config.media){
+        for(const [name,files,rule] of [["Фото",state.customImages,config.media.images],["Видео",clips,config.media.videos],["Аудио",sounds,config.media.audio]]){
+          if(files.length>rule.max||((files.length||rule.required)&&files.length<rule.min)){toast(name+": от "+rule.min+" до "+rule.max);return}
+        }
+      }else if(config.clips===1&&!clips.length){toast("Добавьте исходное видео");return}
       if((config.genjutsu||config.requiresVideo)&&!state.customVideo){toast("Добавьте исходное видео");return}
       if(config.requiresMedia&&!state.customVideo&&!state.customImages.length&&!clips.length&&!sounds.length){toast("Добавьте материалы");return}
       if(state.customImages.length<config.minImages){toast(`Добавьте минимум ${config.minImages} изображение`);return}

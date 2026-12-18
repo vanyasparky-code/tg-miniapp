@@ -13,9 +13,14 @@ async function loadPublishedModels(){
   for(const item of rows){
     const groups=registeredFamilies[item.kind];
     if(!groups.has(item.label))groups.set(item.label,{});
-    groups.get(item.label)[item.key]=[item.mode,item.duration?item.duration+" с":"",item.resolution,item.ratio].filter(Boolean).join(" · ");
+    groups.get(item.label)[item.key]=[item.mode,item.media?.edit?"По исходнику":item.duration?item.duration+" с":"",item.resolution,item.ratio].filter(Boolean).join(" · ");
     const count=Number(item.image);
     CUSTOM_MODELS[item.kind][item.key]={...item,registered:true,minImages:count,maxImages:count,requiresPrompt:true,note:""};
+    const m=item.media;
+    if(m)Object.assign(CUSTOM_MODELS[item.kind][item.key],{
+      wan:true,clips:m.videos.max,sounds:m.audio.max,requiresMedia:m.any,
+      minImages:m.images.required?m.images.min:0,maxImages:m.images.max
+    });
   }
   if(rows.length)syncModelControls(CUSTOM_MODELS[state.customType],document.getElementById("modelSelect").value);
 }
@@ -67,7 +72,8 @@ function prepareComposer() {
   form.append(media,advanced);
   document.getElementById("wanVideos").onchange=readWanClips;
   document.getElementById("wanAudio").onchange=event=>{
-    if(event.target.files.length>10){event.target.value="";toast("Максимум 10 аудиофайлов")}
+    const max=customModel().media?.audio.max??10;
+    if(event.target.files.length>max){event.target.value="";toast("Максимум "+max+" аудиофайлов")}
     updateComposer();
   };
   const footer=document.createElement("div");
@@ -99,7 +105,7 @@ function updateComposer() {
   document.getElementById("composerAdvanced").hidden = !custom;
   const config = customModel();
   const media = document.getElementById("composerMedia");
-  media.hidden = !custom || !(config?.genjutsu || config?.allowsVideo || config?.maxImages || config?.clips);
+  media.hidden = !custom || !(config?.genjutsu || config?.allowsVideo || config?.maxImages || config?.clips || config?.sounds);
   document.getElementById("wanFrame").hidden=!(config?.wan&&config.workflow==="image"&&state.customImages.length===1);
   const required = config?.requiresVideo || config?.requiresMedia || config?.minImages > 0;
   if (required) media.open = true;

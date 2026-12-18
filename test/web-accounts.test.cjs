@@ -6,6 +6,48 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 
+test("Imported media modes measure video only, enforce limits and retain request shape",async()=>{
+  const {context,database}=workerFixture();
+  const parse=require("../deploy/firstvds/admin/import.cjs");
+  const id="11111111-1111-1111-1111-111111111111";
+  const list=maxItems=>({type:"array",items:{type:"string"},maxItems});
+  const query={select(){return this},eq(){return this},data:[]};
+  let draft,charged;
+  database.from=table=>table==="generation_models"?query:{
+    insert:async row=>{draft=structuredClone(row);return {}},update:()=>({eq:async()=>({})})
+  };
+  database.rpc=async(name,args)=>{charged=args.p_tokens;return {data:1000-charged}};
+  context.upsertPlatformUser=async()=>({id:"profile",balance_tokens:1000});
+  context.signWebUpload=async p=>"https://example.invalid/"+p;
+  context.probeVideoUrl=async(url,kind)=>({duration:kind==="audio"?100:10});
+  for(const mode of ["reference","edit","extend"]){
+    const ref=mode==="reference",edit=mode==="edit";
+    const schema={required:ref?["prompt"]:["prompt","video_url"],properties:{
+      prompt:{type:"string"},duration:{type:"integer",default:edit?-1:5},
+      ...(ref?{video_urls:list(2)}:{video_url:{type:"string"}}),
+      ...(ref||edit?{audio_urls:list(1),image_urls:list(3)}:{})
+    }};
+    const config={...parse(JSON.stringify({name:"QA",model_id:"qa/"+mode,category:"video2video",
+      pricing:"USD per second, input video + output",input_schema:schema})),cost:0.2};
+    query.data=[{id,revision:1,config}];
+    const submit=(video_urls,audio_urls)=>context.createPaidCustomGeneration({authUserId:"auth-a"},
+      {model_key:"api_"+id+"_1",prompt:"Scene",seconds:1,video_urls,audio_urls});
+    const v="auth-a/v.mp4",a="auth-a/a.mp3";
+    charged=null;
+    await assert.rejects(submit([v,v,v],[]));
+    await assert.rejects(submit([v],[a,a]));
+    if(!ref)await assert.rejects(submit([],[]));
+    assert.equal(charged,null);
+    await submit(ref?[v,v]:[v],ref||edit?[a]:[]);
+    assert.equal(draft.provider_cost_usd,ref?5:edit?4:3);
+    assert.equal(charged,ref?356:edit?312:267);
+    const payload=context.buildCustomGenerationPayload(draft);
+    assert.equal(payload.duration,edit?-1:5);
+    if(ref)assert.deepEqual(payload.video_urls,[v,v]);else assert.equal(payload.video_url,v);
+    if(ref||edit)assert.deepEqual(payload.audio_urls,[a]);
+  }
+});
+
 test("Published models pin price, endpoint and payload; stale revisions cannot charge",async()=>{
   const {context,database}=workerFixture();
   const id="11111111-1111-1111-1111-111111111111";
