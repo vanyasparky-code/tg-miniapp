@@ -6,6 +6,26 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 
+test("Seedance references include every clip and audio but only bill video seconds",async()=>{
+  const {context,database}=workerFixture();
+  const input={model_key:"seedance_2_5_reference",video_urls:["auth-a/1.mp4","auth-a/2.mp4"],audio_urls:["auth-a/s.mp3"],duration:5,resolution:"720p"};
+  let draft;
+  database.from=()=>({insert:async row=>{draft=row;return {}},update:()=>({eq:async()=>({})})});
+  database.rpc=async()=>({data:500});
+  context.upsertPlatformUser=async()=>({id:"profile",balance_tokens:1000});
+  context.signWebUpload=async p=>"https://example.invalid/"+p;
+  context.probeVideoUrl=async(url,kind)=>({duration:kind==="audio"?80:4});
+  const submit=()=>context.createPaidCustomGeneration({authUserId:"auth-a"},input);
+  await submit();
+  const body=context.buildCustomGenerationPayload(draft);
+  assert.deepEqual([...body.video_urls],input.video_urls);
+  assert.deepEqual([...body.audio_urls],input.audio_urls);
+  assert.equal(draft.billed_seconds,13);
+  input.model_key="seedance_2_reference";
+  input.video_urls=[];
+  await assert.rejects(submit(),/изображение/);
+});
+
 test("Imported media modes measure video only, enforce limits and retain request shape",async()=>{
   const {context,database}=workerFixture();
   const parse=require("../deploy/firstvds/admin/import.cjs");

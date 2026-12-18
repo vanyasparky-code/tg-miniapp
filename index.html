@@ -269,7 +269,7 @@
       const result=await apiRequest("/api/estimate",{method:"POST",body:{
         model_key:value("modelSelect"),resolution:value("resolutionSelect")||"720p",
         aspect_ratio:value("ratioSelect")||"16:9",duration:Number(value("durationSelect")||5),
-        seconds:customModel()?.wan?state.wanSeconds||0:Number(state.customVideoMeta?.duration||0)
+        seconds:automatic(customModel())?refSeconds():customModel()?.wan?state.wanSeconds||0:Number(state.customVideoMeta?.duration||0)
       }});
       if(!Number.isSafeInteger(result.tokens)||result.tokens<1)throw Error("Цена недоступна");
       return result.tokens;
@@ -300,7 +300,7 @@
       const models=CUSTOM_MODELS[state.customType];
       const modelSelect=document.getElementById("modelSelect");
       const previous=models[modelSelect.value]?modelSelect.value:models.seedance_2_5_text?"seedance_2_5_text":Object.keys(models).find(k=>models[k].registered)||Object.keys(models)[0];
-      const retainSettings=modelSelect.dataset.renderedModel===previous;
+      const retainSettings=modelSelect.dataset.renderedModel===previous||automatic(models[previous]);
       const settings=Object.fromEntries(["ratioSelect","qualitySelect","resolutionSelect"].map(id=>[id,document.getElementById(id).value]));
       modelSelect.value=previous;
       const config=models[modelSelect.value];
@@ -367,14 +367,14 @@
       const box=document.getElementById("customPrice"),details=document.getElementById("customPriceDetails"),config=customModel();
       if(!box||!details||!config)return;
       details.textContent="Цена зависит от длительности и разрешения.";
-      if(config.wan?(config.media?.videos.required??(config.clips===1))&&!state.wanSeconds:(config.genjutsu||config.workflow==="edit")&&!state.customVideoMeta){
+      if(automatic(config)?missingVisual(config):config.wan?(config.media?.videos.required??(config.clips===1))&&!state.wanSeconds:(config.genjutsu||config.workflow==="edit")&&!state.customVideoMeta){
         box.textContent="Добавьте видео";return
       }
       box.textContent="Расчёт…";
       try{const estimate=await customEstimate();if(revision===quoteRevision)box.textContent=formatTokens(estimate)}
       catch{if(revision===quoteRevision)box.textContent="Цена недоступна"}
     }
-    function setCustomType(type){if(!CUSTOM_MODELS[type])return;state.customType=type;renderCustomControls()}
+    function setCustomType(type){if(!CUSTOM_MODELS[type]||state.customType===type)return;clearRefs();state.customType=type;renderCustomControls()}
     function setMode(mode){
       state.mode=mode;
       const custom=mode==="custom";
@@ -399,38 +399,46 @@
       refreshGenerateButton();
     }
     async function startCustomGeneration(){
-      if(state.customSubmitting)return;
+      if(state.customSubmitting||refsBusy)return;
+      const revision=refRevision;
       const modelKey=document.getElementById("modelSelect").value,config=customModel(),prompt=document.getElementById("customPrompt").value.trim();
-      if(!prompt){updateGenerateAvailability();return}
+      if(!prompt&&!canUseRefsOnly(config)){updateGenerateAvailability();return}
       if(!await ensureAuthenticated())return;
       if(!config?.registered&&!config?.genjutsu&&!config?.seedance&&!config?.wan){toast("Фото-модель будет подключена следующим этапом");return}
-      const clips=[...document.getElementById("wanVideos").files],sounds=[...document.getElementById("wanAudio").files];
+      const auto=automatic(config);
+      const clips=auto?refFiles("video"):[...document.getElementById("wanVideos").files],sounds=auto?refFiles("audio"):[...document.getElementById("wanAudio").files];
+      const images=auto?refFiles("image"):state.customImages;
       if(state.measuringWan)return;
       if(config.media){
         for(const [name,files,rule] of [["Фото",state.customImages,config.media.images],["Видео",clips,config.media.videos],["Аудио",sounds,config.media.audio]]){
           if(files.length>rule.max||((files.length||rule.required)&&files.length<rule.min)){toast(name+": от "+rule.min+" до "+rule.max);return}
         }
       }else if(config.clips===1&&!clips.length){toast("Добавьте исходное видео");return}
-      if((config.genjutsu||config.requiresVideo)&&!state.customVideo){toast("Добавьте исходное видео");return}
-      if(config.requiresMedia&&!state.customVideo&&!state.customImages.length&&!clips.length&&!sounds.length){toast("Добавьте материалы");return}
-      if(state.customImages.length<config.minImages){toast(`Добавьте минимум ${config.minImages} изображение`);return}
+      if((config.genjutsu||config.requiresVideo)&&!state.customVideo&&!clips.length){toast("Добавьте исходное видео");return}
+      if(missingVisual(config)||config.requiresMedia&&!state.customVideo&&!images.length&&!clips.length&&!sounds.length){toast("Добавьте материалы");return}
+      if(images.length<config.minImages){toast(`Добавьте минимум ${config.minImages} изображение`);return}
       if(config.restyle&&!document.getElementById("presetSelect").value){toast("Выберите стиль Restyle");return}
       await loadAccount();
       let estimate;
       try{estimate=await customEstimate()}catch{toast("Не удалось проверить цену");return}
       if(state.customSubmitting)return;
+      if(revision!==refRevision||config!==customModel()||refsBusy)return;
       if(state.balance<estimate){insufficientBalanceModal(estimate);return}
       const button=document.getElementById("customGenerateButton");
       state.customSubmitting=true;
       updateGenerateAvailability();
+      document.getElementById("customPricingField").append(document.getElementById("customPrice"));
+      document.getElementById("refBox").closest("form,.form-grid").inert=true;
       button.textContent="Загружаем материалы...";
       try{
-        const videoUrl=state.customVideo?(await uploadPhotos([state.customVideo]))[0]:null;
-        const wanFiles=config.wan?{video_urls:await uploadPhotos(clips),audio_urls:await uploadPhotos(sounds),end_only:document.getElementById("wanPosition").value==="end"}:{};
-        const imageUrls=state.customImages.length?await uploadPhotos(state.customImages):[];
+        const single=auto?(config.seedance&&config.workflow==="edit"?clips[0]:null):state.customVideo;
+        const videoUrl=single?(await uploadPhotos([single]))[0]:null;
+        const wanFiles=config.wan||config.seedance&&config.workflow==="reference"?{video_urls:await uploadPhotos(clips),audio_urls:await uploadPhotos(sounds),end_only:!auto&&document.getElementById("wanPosition").value==="end"}:{};
+        const imageUrls=images.length?await uploadPhotos(images):[];
         button.textContent="Проверяем цену...";
         const result=await apiRequest("/api/custom-generations",{method:"POST",body:{...wanFiles,init_data:telegramInitData,model_key:modelKey,prompt,video_url:videoUrl,image_urls:imageUrls,resolution:document.getElementById("resolutionSelect").value,duration:Number(document.getElementById("durationSelect").value),aspect_ratio:document.getElementById("ratioSelect").value||"16:9",bitrate_mode:document.getElementById("bitrateSelect").value,output_format:document.getElementById("outputFormatSelect").value,generate_audio:document.getElementById("generateAudioOption").checked,preset_id:config.restyle?document.getElementById("presetSelect").value:null}});
         resetWan();
+        if(auto){clearRefs();routeRefs()}
         state.balance=Number(result.balance_tokens??state.balance);applyUser();clearCustomVideo();state.customImages=[];renderCustomImages();
         toast(`Генерация запущена. Списано ${formatTokens(result.charged_tokens)}`);navigate("history");
       }catch(error){
@@ -439,7 +447,8 @@
         toast(error?.message||"Не удалось запустить генерацию");
       }finally{
         state.customSubmitting=false;
-        button.innerHTML='<i data-lucide="sparkles"></i>Сгенерировать';
+        document.getElementById("refBox").closest("form,.form-grid").inert=false;
+        restoreGenerate();
         updateGenerateAvailability();icons();
       }
     }

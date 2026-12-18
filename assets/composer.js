@@ -31,7 +31,7 @@ function syncModelControls(models,key) {
   const groups=registeredFamilies[state.customType];
   const group=config.registered?"api:"+config.label:config.wan?"Happy Wan":config.seedance?"Seedance "+config.version:"Genjutsu";
   const modes=config.registered?groups.get(config.label):video?videoFamilies[group]:{};
-  document.getElementById("workflowField").hidden=!config.registered&&Object.keys(modes).length<2;
+  document.getElementById("workflowField").hidden=automatic(config)||!config.registered&&Object.keys(modes).length<2;
   const builtin=video?Object.keys(videoFamilies).map(name=>new Option(name,name))
     :Object.entries(models).filter(([,item])=>!item.registered).map(([id,item])=>new Option(item.label,id));
   family.replaceChildren(...Array.from(groups.keys(),name=>new Option(name,"api:"+name)),...builtin);
@@ -64,8 +64,9 @@ function prepareComposer() {
   }
   document.getElementById("familySelect").onchange=event=>{
     const name=event.target.value;
+    clearRefs();
     choose(name.startsWith("api:")?Object.keys(registeredFamilies[state.customType].get(name.slice(4)))[0]:state.customType==="video"?Object.keys(videoFamilies[name])[0]:name);
-    if(state.customType==="video"||name.startsWith("api:"))advanced.open=true;
+    advanced.open=!automatic(customModel())&&(state.customType==="video"||name.startsWith("api:"));
   };
   mode.onchange=()=>choose(mode.value);
   ["customVideoField","wanClips","customReferencesField","wanFrame","wanSounds"].forEach(id => media.lastElementChild.append(document.getElementById(id)));
@@ -81,7 +82,8 @@ function prepareComposer() {
   footer.id="composerFooter";
   footer.append(document.getElementById("customPricingField"),document.getElementById("customAction"));
   form.append(footer);
-  document.getElementById("customGenerateButton").innerHTML = '<i data-lucide="sparkles"></i><span>Сгенерировать</span>';
+  setupRefs(form);
+  restoreGenerate();
   document.getElementById("durationSelect").setAttribute("aria-label","Длительность");
   document.getElementById("customPrompt").addEventListener("input", updateGenerateAvailability);
   document.addEventListener("change",event=>{
@@ -105,7 +107,8 @@ function updateComposer() {
   document.getElementById("composerAdvanced").hidden = !custom;
   const config = customModel();
   const media = document.getElementById("composerMedia");
-  media.hidden = !custom || !(config?.genjutsu || config?.allowsVideo || config?.maxImages || config?.clips || config?.sounds);
+  document.getElementById("refBox").hidden=!custom||!automatic(config);
+  media.hidden = !custom || automatic(config) || !(config?.genjutsu || config?.allowsVideo || config?.maxImages || config?.clips || config?.sounds);
   document.getElementById("wanFrame").hidden=!(config?.wan&&config.workflow==="image"&&state.customImages.length===1);
   const required = config?.requiresVideo || config?.requiresMedia || config?.minImages > 0;
   if (required) media.open = true;
@@ -120,7 +123,7 @@ function updateGenerateAvailability() {
   const config = customModel();
   const supported = Boolean(config?.registered || config?.seedance || config?.genjutsu || config?.wan);
   const generate = document.getElementById("customGenerateButton");
-  generate.disabled = !supported || !document.getElementById("customPrompt").value.trim() || Boolean(state.customSubmitting) || state.measuringWan;
+  generate.disabled = !supported || (!document.getElementById("customPrompt").value.trim()&&!canUseRefsOnly(config)) || Boolean(state.customSubmitting) || state.measuringWan || refsBusy || missingVisual(config);
   generate.title = !supported ? "Фото-модель будет подключена следующим этапом" : "";
 }
 
@@ -128,4 +131,125 @@ function mountComposer(view) {
   if (view === "home" || view === "create") {
     document.getElementById(view === "home" ? "homeComposer" : "createMount").append(document.getElementById("createLayout"));
   }
+}
+let refs=[],refsBusy=false,refRevision=0;
+const automatic=c=>Boolean(c?.seedance||c?.wan&&!c.registered);
+const canUseRefsOnly=c=>c?.seedance&&c.workflow==="reference"&&refs.length>0;
+const refFiles=kind=>refs.filter(r=>r.kind===kind).map(r=>r.file);
+const missingVisual=c=>c?.version==="2.0"&&c.seedance&&!refs.some(r=>r.kind!=="audio");
+const refSeconds=()=>refs.reduce((sum,r)=>sum+(r.kind==="video"?r.seconds:0),0);
+function restoreGenerate(){
+  const button=document.getElementById("customGenerateButton");
+  button.innerHTML='<span>Сгенерировать</span><i data-lucide="sparkles"></i>';
+  button.append(document.getElementById("customPrice"));
+}
+function clearRefs(){
+  refRevision++;
+  refsBusy=false;
+  for(const r of refs)URL.revokeObjectURL(r.url);
+  refs=[];
+  drawRefs();
+}
+function routeRefs(action){
+  const c=customModel();
+  const base=c.wan?"wan":c.version==="2.0"?"seedance_2":"seedance_2_5";
+  const suffix=action||(refs.length||base==="seedance_2"?"reference":"text");
+  document.getElementById("modelSelect").value=base+"_"+suffix;
+  drawRefs();
+  renderCustomControls();
+}
+function drawRefs(){
+  const grid=document.getElementById("refGrid"),actions=document.getElementById("refActions");
+  grid.replaceChildren();
+  actions.replaceChildren();
+  document.getElementById("refReset").parentElement.hidden=!refs.length;
+  const add=document.createElement("button");
+  add.type="button";add.className="refAdd";add.title="Добавить";
+  add.innerHTML=refs.length?'<i data-lucide="plus"></i>':'<span><i data-lucide="image"></i><i data-lucide="video"></i><i data-lucide="audio-lines"></i></span><b>Референсы</b><small>Фото · Видео · Аудио</small>';
+  add.onclick=()=>document.getElementById("refInput").click();
+  grid.append(add);
+  refs.forEach((r,i)=>{
+    const tile=document.createElement("div");
+    tile.className="refTile";tile.title=r.file.name;
+    const preview=document.createElement(r.kind==="image"?"img":r.kind);
+    preview.src=r.url;
+    if(r.kind!=="image"){
+      preview.preload="metadata";preview.playsInline=true;
+      const play=document.createElement("button");
+      play.type="button";play.className="refPlay";
+      play.innerHTML=(r.kind==="audio"?'<i data-lucide="audio-lines"></i>':'')+'<span></span>';
+      const label=()=>play.lastElementChild.textContent=(preview.paused?"▶ ":"Ⅱ ")+Math.floor(r.seconds/60)+":"+String(Math.floor(r.seconds%60)).padStart(2,"0");
+      label();preview.onplay=preview.onpause=label;
+      play.onclick=()=>preview.paused?preview.play().catch(()=>toast("Ошибка воспроизведения")):preview.pause();
+      tile.append(play);
+    }
+    const remove=document.createElement("button");
+    remove.type="button";remove.className="refRemove";remove.title="Удалить";
+    remove.innerHTML='<i data-lucide="x"></i>';
+    remove.onclick=()=>{if(refsBusy||state.customSubmitting)return;URL.revokeObjectURL(r.url);refs.splice(i,1);routeRefs()};
+    tile.append(preview,remove);grid.append(tile);
+  });
+  const c=customModel();
+  if(refs.length&&c.version!=="2.0"){
+    const choices=[["reference","Референсы"]];
+    if(refs.length<=2&&refs.every(r=>r.kind==="image"))choices.push(["image","По кадрам"]);
+    if(refs.length===1&&refs[0].kind==="video"){
+      choices.push(["edit","Монтаж"]);
+      if(c.wan)choices.push(["extend","Продолжение"]);
+    }
+    if(choices.length>1)for(const [key,name] of choices){
+      const b=document.createElement("button");b.type="button";b.textContent=name;
+      b.setAttribute("aria-pressed",String(c.workflow===key));
+      b.onclick=()=>routeRefs(key);actions.append(b);
+    }
+  }
+  icons();
+}
+async function addRefs(files){
+  if(refsBusy||state.customSubmitting||!files.length)return;
+  const c=customModel(),rev=++refRevision,pending=[];
+  const caps=c.wan?[50,10,10]:c.version==="2.0"?[9,3,3]:[30,10,10];
+  refsBusy=true;updateGenerateAvailability();
+  try{
+    for(const file of files){
+      const kind=file.type.split("/")[0],index=["image","video","audio"].indexOf(kind);
+      if(index<0||!file.size||file.size>(kind==="image"?64:200)*1048576)throw Error("Проверьте тип и размер файла");
+      if([...refs,...pending].filter(r=>r.kind===kind).length>=caps[index])throw Error("Лимит файлов этого типа: "+caps[index]);
+      const r={kind,file,url:URL.createObjectURL(file),seconds:0};pending.push(r);
+      const el=document.createElement(kind==="image"?"img":kind);
+      await new Promise((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error("Не удалось прочитать файл")),15000);
+        el.onload=el.onloadedmetadata=()=>{clearTimeout(timer);resolve()};
+        el.onerror=()=>{clearTimeout(timer);reject(Error("Не удалось прочитать файл"))};
+        el.preload="metadata";el.src=r.url;
+      });
+      if(rev!==refRevision)return;
+      if(kind!=="image"){
+        r.seconds=el.duration;
+        if(!Number.isFinite(r.seconds)||r.seconds<=0)throw Error("Не удалось определить длительность");
+      }
+    }
+    if(refSeconds()+pending.reduce((n,r)=>n+(r.kind==="video"?r.seconds:0),0)>45)throw Error("Общая длительность видео не должна превышать 45 секунд");
+    if(!refs.length&&innerWidth>620)document.getElementById("composerAdvanced").open=true;
+    refs.push(...pending.splice(0));routeRefs();
+  }catch(e){toast(e.message)}
+  finally{
+    pending.forEach(r=>URL.revokeObjectURL(r.url));
+    if(rev===refRevision){refsBusy=false;updateGenerateAvailability()}
+  }
+}
+function setupRefs(form){
+  const box=document.createElement("div");box.id="refBox";
+  box.innerHTML='<input hidden multiple type="file" id="refInput" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,audio/mpeg,audio/wav,audio/mp4,.m4a"><button type="button" id="refReset">Сбросить</button><div id="refGrid"></div><div id="refActions"></div>';
+  const heading=document.createElement("div");
+  heading.className="refHeading";
+  heading.innerHTML="<b>Референсы</b>";
+  box.prepend(heading);heading.append(box.querySelector("#refReset"));
+  form.append(box);
+  box.querySelector("input").onchange=e=>{addRefs([...e.target.files]);e.target.value=""};
+  box.querySelector("#refReset").onclick=()=>{clearRefs();routeRefs()};
+  box.ondragover=e=>{e.preventDefault();box.classList.add("drag")};
+  box.ondragleave=()=>box.classList.remove("drag");
+  box.ondrop=e=>{e.preventDefault();box.classList.remove("drag");addRefs([...e.dataTransfer.files])};
+  drawRefs();
 }

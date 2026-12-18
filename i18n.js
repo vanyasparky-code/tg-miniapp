@@ -82,6 +82,9 @@
 MP4, MOV или WEBM · до 200 МБ|MP4, MOV or WEBM · up to 200 MB|MP4, MOV o WEBM · hasta 200 MB
 Видео длиннее 30 секунд будет рассчитано и обработано по первым 30 секундам.|Only the first 30 seconds will be processed and billed.|Solo se procesarán y cobrarán los primeros 30 segundos.
 Референсы|References|Referencias
+Сбросить|Reset|Restablecer
+По кадрам|Keyframes|Fotogramas
+Фото · Видео · Аудио|Image · Video · Audio|Imagen · Vídeo · Audio
 Добавьте изображения|Add images|Añade imágenes
 JPG, PNG или WEBP|JPG, PNG or WEBP|JPG, PNG o WEBP
 Стиль Restyle|Restyle preset|Estilo de Restyle

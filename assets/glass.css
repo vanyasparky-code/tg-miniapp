@@ -184,3 +184,25 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 @media(max-width:620px){.stage-heading h1{font-size:22px;line-height:1.4}}
 @media(max-width:380px){.stage-heading h1{font-size:19px}}
 @media(prefers-reduced-motion:reduce){.custom-layout .tool-panel::before{animation:none}}
+#refBox{order:2;flex:1 1 43%;padding:16px 20px;min-width:0;align-self:start}
+.refHeading{display:flex;align-items:baseline;font-size:13px}
+.custom-layout .composer-details{order:3;min-width:0}
+#refGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:9px;max-height:234px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#refGrid button,#refActions button,#refReset{cursor:pointer;color:inherit;background:#ffffff09;border:1px solid #ffffff20;border-radius:8px;display:grid;place-items:center}
+#refGrid .refAdd,.refTile{height:72px;min-width:0;position:relative;overflow:hidden;border-radius:8px;background:#ffffff0d}
+#refGrid .refAdd:only-child{grid-column:1/-1;border-style:dashed;height:112px;align-content:center;gap:7px;font-size:14px}
+.refAdd span,#refActions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.refAdd small{color:#bab5be}
+#refGrid .refAdd:hover,#refBox.drag #refGrid,#refActions button[aria-pressed=true]{background:#e5445026;border-color:#ff6570}
+.refTile img,.refTile video{display:block;width:100%;height:100%;object-fit:cover}
+#refGrid .refRemove{position:absolute;top:2px;right:2px;background:#09090bdb;width:24px;height:24px;border-radius:50%;padding:0}
+#refGrid .refRemove svg{width:15px;height:15px}
+#refGrid .refPlay{position:absolute;inset:0;width:100%;align-content:end;padding:4px;background:linear-gradient(transparent 45%,#000b);font-size:11px;gap:6px}
+#refGrid .refPlay svg{width:30px}
+#refActions button,#refReset{font-size:12px;padding:6px 9px;margin-top:8px}
+#refBox #refReset{margin:0 0 7px auto;border:0;background:none;color:#bdb7c2}
+#refBox [hidden],.custom-layout #customPricingField{display:none!important}
+.custom-layout .composer-footer #customAction{width:100%;min-width:0}
+.custom-layout #customGenerateButton{width:100%;min-height:46px;gap:8px;flex-wrap:wrap;height:auto;padding:10px;font-size:15px}
+#customVideoTitle,.custom-layout .field{min-width:0;overflow-wrap:anywhere}
+@media(max-width:620px){#refBox{flex-basis:100%;padding:12px 14px}#refGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}

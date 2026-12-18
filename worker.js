@@ -3316,6 +3316,8 @@ function buildCustomGenerationPayload(generation) {
       payload.image_urls = imageUrls;
     }
 
+    if(generation.wan_media?.videos.length)payload.video_urls=generation.wan_media.videos;
+    if(generation.wan_media?.audio.length)payload.audio_urls=generation.wan_media.audio;
     if (generation.video_url) {
       payload.video_urls = [generation.video_url];
     }
@@ -5040,7 +5042,11 @@ async function createPaidCustomGeneration(telegramUser, input) {
     );
   }
 
-  const wanInput=model.wan?await measureWan(model,input,telegramUser):null;
+  const seedRefs=model.workflow==="seedance_reference";
+  const cap=model.version==="2.0"?3:10;
+  const wanInput=model.wan?await measureWan(model,input,telegramUser)
+    :seedRefs&&(input.video_urls||input.audio_urls)?await measureWan({maxVideos:cap,maxAudio:cap},input,telegramUser):null;
+  if(seedRefs&&wanInput?.duration>45)throw createHttpError("Общая длительность видео не должна превышать 45 секунд",400);
   const videoReference = input?.video_url
     ? telegramUser.authUserId
       ? validateWebUpload(input.video_url, telegramUser.authUserId)
@@ -5069,7 +5075,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
     );
   }
 
-  if (model.requiresMedia && !videoUrl && imageUrls.length === 0) {
+  if (model.requiresMedia && !videoUrl && imageUrls.length === 0&&!wanInput?.media.videos.length&&!(seedRefs&&model.version==="2.5"&&wanInput?.media.audio.length)) {
     throw createHttpError(
       "Добавьте хотя бы одно изображение или видео",
       400,
