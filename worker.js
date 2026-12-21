@@ -2934,20 +2934,6 @@ async function processSeedanceEditTemplateOrder(order, template) {
   }
 }
 
-async function resizeHolidayVideo(videoUrl, orderId, shortSide) {
-  const outputPath = path.join(os.tmpdir(), `holiday-${orderId}-${shortSide}.mp4`);
-  let inputPath;
-  try {
-    inputPath = await downloadFile(videoUrl, `holiday-original-${orderId}.mp4`);
-    await runCommand(ffmpegPath, ["-y", "-i", inputPath, "-map", "0:v:0", "-map", "0:a?",
-      "-vf", `scale=if(gt(iw\\,ih)\\,-2\\,${shortSide}):if(gt(iw\\,ih)\\,${shortSide}\\,-2)`,
-      "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-c:a", "aac", "-movflags", "+faststart", outputPath]);
-    return await uploadResultVideoToSupabase(outputPath, orderId);
-  } finally {
-    await Promise.all([inputPath, outputPath].filter(Boolean).map(file => fs.rm(file, {force:true}).catch(() => {})));
-  }
-}
-
 async function processHolidayTemplateOrder(order) {
   const { error: processingError } = await supabase.from("orders").update({
     status: "processing", updated_at: new Date().toISOString(),
@@ -2958,8 +2944,8 @@ async function processHolidayTemplateOrder(order) {
   let statusUrl = order.provider_status_url;
   if (!requestId) {
     const photoUrls = await orderPhotoUrlsForProvider(order);
-    const roomDimensions = order.template_options?.room_dimensions || await checkImage(photoUrls[0], 30 * 1024 * 1024, sharp);
-    const payload = holiday.payload("https://redaktop.pro", photoUrls, {...order.template_options, room_dimensions: roomDimensions}, "1080p");
+    const roomDimensions = order.template_options?.room_dimensions || await checkImage(photoUrls[0], GENJUTSU_MAX_IMAGE_BYTES, sharp);
+    const payload = holiday.payload("https://redaktop.pro", photoUrls, {...order.template_options, room_dimensions: roomDimensions}, order.selected_resolution || "480p");
     const request = await createGeneration(holiday.MODEL, payload);
     requestId = request.generationId;
     statusUrl = request.statusUrl;
@@ -2969,9 +2955,7 @@ async function processHolidayTemplateOrder(order) {
     }).eq("id", order.id);
     if (error) throw new Error(`Holiday request save failed: ${error.message}`);
   }
-  let videoUrl = await pollGeneration(requestId, statusUrl, GENJUTSU_POLL_TIMEOUT_MS);
-  if (order.selected_resolution === "720p") videoUrl = await resizeHolidayVideo(videoUrl, order.id, 720);
-  if (order.selected_resolution === "480p") videoUrl = await resizeHolidayVideo(videoUrl, order.id, 480);
+  const videoUrl = await pollGeneration(requestId, statusUrl, GENJUTSU_POLL_TIMEOUT_MS);
   const { error } = await supabase.from("orders").update({
     status: "completed", video_url: videoUrl, error_message: null,
     updated_at: new Date().toISOString(),
@@ -4727,7 +4711,7 @@ async function getPlatformCatalog() {
     if (template.slug === holiday.SLUG) {
       publicTemplate.category = "new_year";
       const currentHoliday = holiday.row("https://redaktop.pro", 1);
-      Object.assign(publicTemplate, {preview_video_url: currentHoliday.preview_video_url, video_model: currentHoliday.video_model, resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions, price_rub: 1, price_tokens_by_resolution: {"1080p":1}});
+      Object.assign(publicTemplate, {preview_video_url: currentHoliday.preview_video_url, video_model: currentHoliday.video_model, resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions, price_rub: 1, price_tokens_by_resolution: {"480p":1,"720p":1,"1080p":1}});
     }
 
     return publicTemplate;
@@ -4883,11 +4867,11 @@ async function createPaidPlatformOrder(
     );
   }
 
-  const availableResolutions = template.slug === holiday.SLUG ? ["1080p"] : Array.isArray(template.available_resolutions)
+  const availableResolutions = template.slug === holiday.SLUG ? ["480p", "720p", "1080p"] : Array.isArray(template.available_resolutions)
     ? template.available_resolutions.map(String)
     : [String(template.resolution || "480p")];
   const selectedResolution = String(
-    requestedResolution || (template.slug === holiday.SLUG ? "1080p" : "480p")
+    requestedResolution || "480p"
   ).trim();
 
   if (!availableResolutions.includes(selectedResolution)) {
@@ -4916,7 +4900,7 @@ async function createPaidPlatformOrder(
   }
 
   for(const path of normalizedPhotoUrls){
-    const dimensions = await checkImage(telegramUser.authUserId ? await signWebUpload(path) : path,template.slug === holiday.SLUG ? 30 * 1024 * 1024 : GENJUTSU_MAX_IMAGE_BYTES,sharp);
+    const dimensions = await checkImage(telegramUser.authUserId ? await signWebUpload(path) : path,GENJUTSU_MAX_IMAGE_BYTES,sharp);
     if (template.slug === holiday.SLUG && path === normalizedPhotoUrls[0] && !templateOptions.room_dimensions) {
       templateOptions.room_dimensions = dimensions;
     }

@@ -1,5 +1,5 @@
 const SLUG = "gift_under_tree";
-const MODEL = "sand/magi-2/reference-to-video";
+const MODEL = "alibaba/happy-wan/reference-to-video";
 const ASSETS = "/assets/templates/gift-under-tree";
 
 function options(input = {}) {
@@ -24,9 +24,16 @@ function prompt(input, giftCount = 1) {
     ? "Santa Claus: match the character reference's face, white beard, round glasses, red hat with white pompom, red jacket and trousers, white fur trim, black belt, black boots, white gloves and red gift sack."
     : "Slavic Ded Moroz: match the character reference's face, long white beard, embroidered red hat, ankle-length red coat with silver embroidery and white fur trim, red mittens, light-colored boots, ornate silver staff and embroidered red gift sack. He must retain the long coat and hat from the reference, not change into a Santa suit. He sets his staff upright beside him, securely leaning against a suitable surface, before handling the sack and gift with both hands. Before disappearing, he retrieves the staff. Track the staff continuously; it never duplicates or floats.";
   const cameraInstruction = camera === "handheld"
-    ? "SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer."
+    ? `SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.`
     : "ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.";
-  return `MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+  return `HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -51,7 +58,7 @@ ${giftCount === 1 ? "2–5" : "1.5–3"} seconds: he quietly tiptoes toward the 
 ${delivery}
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 ${giftCount >= 4 ? "12.5–14" : "12–14"} seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All ${giftCount} delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all ${giftCount} delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all ${giftCount} delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ${cameraInstruction}
@@ -77,8 +84,8 @@ function row(base, price) {
     preview_video_url: `${base.replace(/\/$/, "")}${ASSETS}/preview.mp4`,
     generation_mode: "happy_wan_gift_template", required_photo_count: 2,
     photo_rules: ["Комната с ёлкой — стартовый кадр", "Подарок — фото предмета или упаковки"],
-    available_resolutions: ["1080p"], photo_model: "none",
-    video_model: "magi_reference", aspect_ratio: "auto", duration: 15, resolution: "1080p",
+    available_resolutions: ["480p", "720p", "1080p"], photo_model: "none",
+    video_model: "wan_reference", aspect_ratio: "auto", duration: 15, resolution: "480p",
   };
 }
 
@@ -94,10 +101,10 @@ function aspectRatio({width, height}) {
 
 function payload(base, photos, input, resolution) {
   if (!Array.isArray(photos) || photos.length < 2 || photos.length > 6) throw Error("Gift template requires a room photo and one to five gift photos");
-  if (resolution !== "1080p") throw Error("Unsupported gift resolution");
+  if (!["480p", "720p", "1080p"].includes(resolution)) throw Error("Unsupported gift resolution");
   return {
     prompt: prompt(input, photos.length - 1), image_urls: [...photos, characterUrl(base, input)],
-    duration: 15, resolution: "1080p", aspect_ratio: aspectRatio(input.room_dimensions), generate_audio: true,
+    duration: 15, resolution, aspect_ratio: aspectRatio(input.room_dimensions), generate_audio: true,
   };
 }
 

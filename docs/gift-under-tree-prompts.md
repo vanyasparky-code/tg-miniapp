@@ -1,10 +1,10 @@
-# Подарок под ёлку — MAGI-2
+# Подарок под ёлку — Happy Wan
 
-Image 1: комната. Далее 1–5 фото подарков, последний референс — встроенный персонаж. 15 секунд, цена 1 токен. Разрешение 1080p.
+Image 1: комната. Далее 1–5 фото подарков, последний референс — встроенный персонаж. 15 секунд, цена 1 токен. Разрешения 480p, 720p, 1080p.
 
 ## ded_moroz / static / 1 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -29,7 +29,7 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 5–9 seconds: open the sack and visibly pull out the gift from image 2. 9–12 seconds: gently place it under the tree and release it.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 1 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 1 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 1 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.
@@ -43,7 +43,7 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## ded_moroz / static / 2 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -70,7 +70,7 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 7.5–12.0s: reach into sack, extract gift 2 (image 3), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 2 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 2 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 2 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.
@@ -84,7 +84,7 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## ded_moroz / static / 3 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -112,7 +112,7 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 9.0–12.0s: reach into sack, extract gift 3 (image 4), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 3 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 3 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 3 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.
@@ -126,7 +126,7 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## ded_moroz / static / 4 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -155,7 +155,7 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 10.1–12.5s: reach into sack, extract gift 4 (image 5), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12.5–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 4 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 4 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 4 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.
@@ -169,7 +169,7 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## ded_moroz / static / 5 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -199,7 +199,7 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 10.6–12.5s: reach into sack, extract gift 5 (image 6), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12.5–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 5 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 5 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 5 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.
@@ -213,12 +213,19 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## ded_moroz / handheld / 1 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -238,10 +245,17 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 5–9 seconds: open the sack and visibly pull out the gift from image 2. 9–12 seconds: gently place it under the tree and release it.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 1 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 1 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 1 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 ROOM AND REALISM LOCK:
 Preserve image 1's architecture, furniture positions, tree silhouette, ornaments, existing presents and original light sources. Only add the visiting character, his accessories, brief localized magical particles and all 1 delivered gifts. Do not reproduce an existing gift twice.
@@ -252,12 +266,19 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## ded_moroz / handheld / 2 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -279,10 +300,17 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 7.5–12.0s: reach into sack, extract gift 2 (image 3), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 2 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 2 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 2 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 ROOM AND REALISM LOCK:
 Preserve image 1's architecture, furniture positions, tree silhouette, ornaments, existing presents and original light sources. Only add the visiting character, his accessories, brief localized magical particles and all 2 delivered gifts. Do not reproduce an existing gift twice.
@@ -293,12 +321,19 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## ded_moroz / handheld / 3 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -321,10 +356,17 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 9.0–12.0s: reach into sack, extract gift 3 (image 4), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 3 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 3 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 3 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 ROOM AND REALISM LOCK:
 Preserve image 1's architecture, furniture positions, tree silhouette, ornaments, existing presents and original light sources. Only add the visiting character, his accessories, brief localized magical particles and all 3 delivered gifts. Do not reproduce an existing gift twice.
@@ -335,12 +377,19 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## ded_moroz / handheld / 4 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -364,10 +413,17 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 10.1–12.5s: reach into sack, extract gift 4 (image 5), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12.5–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 4 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 4 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 4 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 ROOM AND REALISM LOCK:
 Preserve image 1's architecture, furniture positions, tree silhouette, ornaments, existing presents and original light sources. Only add the visiting character, his accessories, brief localized magical particles and all 4 delivered gifts. Do not reproduce an existing gift twice.
@@ -378,12 +434,19 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## ded_moroz / handheld / 5 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -408,10 +471,17 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 10.6–12.5s: reach into sack, extract gift 5 (image 6), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12.5–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 5 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 5 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 5 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 ROOM AND REALISM LOCK:
 Preserve image 1's architecture, furniture positions, tree silhouette, ornaments, existing presents and original light sources. Only add the visiting character, his accessories, brief localized magical particles and all 5 delivered gifts. Do not reproduce an existing gift twice.
@@ -422,7 +492,7 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## santa / static / 1 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -447,7 +517,7 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 5–9 seconds: open the sack and visibly pull out the gift from image 2. 9–12 seconds: gently place it under the tree and release it.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 1 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 1 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 1 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.
@@ -461,7 +531,7 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## santa / static / 2 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -488,7 +558,7 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 7.5–12.0s: reach into sack, extract gift 2 (image 3), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 2 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 2 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 2 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.
@@ -502,7 +572,7 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## santa / static / 3 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -530,7 +600,7 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 9.0–12.0s: reach into sack, extract gift 3 (image 4), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 3 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 3 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 3 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.
@@ -544,7 +614,7 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## santa / static / 4 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -573,7 +643,7 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 10.1–12.5s: reach into sack, extract gift 4 (image 5), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12.5–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 4 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 4 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 4 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.
@@ -587,7 +657,7 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## santa / static / 5 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
@@ -617,7 +687,7 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 10.6–12.5s: reach into sack, extract gift 5 (image 6), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12.5–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 5 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 5 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 5 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
 ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.
@@ -631,12 +701,19 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## santa / handheld / 1 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -656,10 +733,17 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 5–9 seconds: open the sack and visibly pull out the gift from image 2. 9–12 seconds: gently place it under the tree and release it.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 1 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 1 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 1 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 ROOM AND REALISM LOCK:
 Preserve image 1's architecture, furniture positions, tree silhouette, ornaments, existing presents and original light sources. Only add the visiting character, his accessories, brief localized magical particles and all 1 delivered gifts. Do not reproduce an existing gift twice.
@@ -670,12 +754,19 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## santa / handheld / 2 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -697,10 +788,17 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 7.5–12.0s: reach into sack, extract gift 2 (image 3), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 2 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 2 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 2 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 ROOM AND REALISM LOCK:
 Preserve image 1's architecture, furniture positions, tree silhouette, ornaments, existing presents and original light sources. Only add the visiting character, his accessories, brief localized magical particles and all 2 delivered gifts. Do not reproduce an existing gift twice.
@@ -711,12 +809,19 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## santa / handheld / 3 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -739,10 +844,17 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 9.0–12.0s: reach into sack, extract gift 3 (image 4), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 3 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 3 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 3 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 ROOM AND REALISM LOCK:
 Preserve image 1's architecture, furniture positions, tree silhouette, ornaments, existing presents and original light sources. Only add the visiting character, his accessories, brief localized magical particles and all 3 delivered gifts. Do not reproduce an existing gift twice.
@@ -753,12 +865,19 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## santa / handheld / 4 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -782,10 +901,17 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 10.1–12.5s: reach into sack, extract gift 4 (image 5), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12.5–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 4 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 4 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 4 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 ROOM AND REALISM LOCK:
 Preserve image 1's architecture, furniture positions, tree silhouette, ornaments, existing presents and original light sources. Only add the visiting character, his accessories, brief localized magical particles and all 4 delivered gifts. Do not reproduce an existing gift twice.
@@ -796,12 +922,19 @@ No captions, added text, watermarks or recording overlays. Preserve printed bran
 
 ## santa / handheld / 5 gifts
 
-MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+HAPPY WAN REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
 
 Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -826,10 +959,17 @@ ACTION — ONE CONTINUOUS 15-SECOND SHOT:
 10.6–12.5s: reach into sack, extract gift 5 (image 6), place it on floor, release.
 Each gift retains its own shape, colors, packaging and recognizable details. Maintain continuous hand contact, realistic weight and floor contact. Never merge, duplicate, skip or replace a gift. Do not move furniture or distort the tree to create space.
 12.5–14 seconds: he quietly gathers his sack and any personal accessory, takes a small step back and magically dissolves with them in the same restrained shimmer. The placed gift does NOT disappear with him. All 5 delivered gifts remain under the tree.
-14–15 seconds: hold on the same room and all 5 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
+14–15 seconds: maintain the final wide view of the same room and all 5 delivered gifts resting motionless under the tree. The character, sack and staff if present are gone. All magical particles fade away.
 
 CAMERA:
-SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer.
+SECRET HANDHELD CAMERA — AUTHENTIC IPHONE HOME VIDEO: ordinary spontaneous footage from the rear camera of a handheld iPhone, quietly filmed by a person hiding at the original viewpoint. Real smartphone video with mild optical stabilization: the room stays rigid and sharp, with small irregular wrist movements, slight roll and quick human framing corrections. The operator alternates between holding the phone almost still and making short, slightly imperfect adjustments of framing. Use the same physical viewpoint throughout. The camera moves independently of the character; it does not continuously track him.
+HANDHELD TIMING:
+0–2s: original wide 1x composition, small spontaneous hand adjustment when the character appears.
+2–4s: a short, hesitant pinch zoom toward the character, about 1.15x, with a tiny overshoot and correction, then HOLD that framing.
+4–8s: mostly hold, with occasional small unrelated wrist corrections, natural handheld micro-movement and brief settling pauses.
+8–10s: when a gift is being placed, briefly tilt down and make a second short pinch zoom toward his hands and the gifts, no more than about 1.3x total. Stop zooming and hold so the objects can be seen clearly.
+12–13s: a short manual zoom back to 1x, a small corrective upward tilt, then hold the wide view until the end.
+Each zoom is a discrete, quick human gesture with an obvious start and stop, lasting roughly half a second, with still intervals between gestures. No continuous slow zoom, cinematic push-in/pull-out, dolly, gimbal glide, automatic subject tracking, extreme shake, artificial rhythmic vibration or room deformation. Keep the whole action visible. Natural phone auto-exposure and focus stay mostly stable; at most a brief subtle adjustment during a reframing. Preserve the existing room light and realistic smartphone depth of field. No cinematic depth-of-field effect, lens flare, added phone UI, hands, observer or watermark. The character never notices the person filming.
 
 ROOM AND REALISM LOCK:
 Preserve image 1's architecture, furniture positions, tree silhouette, ornaments, existing presents and original light sources. Only add the visiting character, his accessories, brief localized magical particles and all 5 delivered gifts. Do not reproduce an existing gift twice.

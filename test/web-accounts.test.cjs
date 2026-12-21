@@ -14,12 +14,18 @@ test("holiday payload locks room orientation, builtin identity and both camera m
       assert.equal(body.aspect_ratio, ratio);
       assert.equal(body.duration, 15);
       assert.equal(body.resolution, "1080p");
-      assert.equal(holiday.MODEL, "sand/magi-2/reference-to-video");
+      assert.equal(holiday.MODEL, "alibaba/happy-wan/reference-to-video");
       assert.deepEqual(body.image_urls.slice(0,2), ["room", "gift"]);
       assert.ok(body.image_urls[2].endsWith(character+".webp"));
       assert.match(body.prompt, camera === "static" ? /STATIC CAMERA/ : /SECRET HANDHELD CAMERA/);
       assert.match(body.prompt, /gift does NOT disappear/);
     }
+  }
+  for (const resolution of ["480p", "720p", "1080p"]) {
+    const body = holiday.payload("https://redaktop.pro", ["room", "gift"], {camera:"handheld",room_dimensions:{width:1080,height:1920}}, resolution);
+    assert.equal(body.resolution, resolution);
+    assert.match(body.prompt, /AUTHENTIC IPHONE HOME VIDEO/);
+    assert.match(body.prompt, /No continuous slow zoom/);
   }
   assert.throws(() => holiday.payload("base", ["room"], {}, "1080p"));
   for (let count = 1; count <= 5; count++) {
