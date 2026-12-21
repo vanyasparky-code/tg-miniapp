@@ -4701,6 +4701,7 @@ async function getPlatformCatalog() {
 
     if (template.slug === holiday.SLUG) {
       publicTemplate.category = "new_year";
+      publicTemplate.preview_video_url = holiday.row("https://redaktop.pro", 1).preview_video_url;
       publicTemplate.price_tokens_by_resolution = Object.fromEntries(
         ["480p", "720p", "1080p"].map(resolution => [resolution, getTemplateTokenPrice(template, resolution)])
       );

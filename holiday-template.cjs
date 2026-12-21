@@ -15,9 +15,12 @@ function prompt(input) {
     ? "Santa Claus: match image 3's face, white beard, round glasses, red hat with white pompom, red jacket and trousers, white fur trim, black belt, black boots, white gloves and red gift sack."
     : "Slavic Ded Moroz: match image 3's face, long white beard, embroidered red hat, ankle-length red coat with silver embroidery and white fur trim, red mittens, light-colored boots, ornate silver staff and embroidered red gift sack. He must retain the long coat and hat from the reference, not change into a Santa suit. He sets his staff upright beside him, securely leaning against a suitable surface, before handling the sack and gift with both hands. Before disappearing, he retrieves the staff. Track the staff continuously; it never duplicates or floats.";
   const cameraInstruction = camera === "handheld"
-    ? "SECRET HANDHELD CAMERA: begin at image 1's viewpoint and maintain nearly the same composition. Very subtle irregular hand tremor and gentle breathing sway suggest someone secretly recording while trying to stay hidden. Tiny physically coherent perspective shifts only; keep the tree, character and gift action visible. No deliberate pan, zoom, dolly, orbit, whip movement or dramatic shake. Do not invent a doorway or foreground obstruction if none exists in image 1. No visible observer, camera, hands, recording UI or reaction from the character."
-    : "STATIC CAMERA: fully locked camera at image 1's exact viewpoint throughout. No camera shake, pan, tilt, zoom, dolly, reframing or stabilization drift.";
+    ? "SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. At 2–5 seconds, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. At 8–12 seconds, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer."
+    : "ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.";
   return `GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+
+CAMERA REQUIREMENT — HIGHEST PRIORITY:
+${cameraInstruction}
 
 REFERENCE ROLES:
 Image 1 is the opening frame and sole room/environment reference. Start with this exact room composition, Christmas tree, furniture, decorations, lighting and aspect ratio. The visiting character is initially absent.
@@ -25,7 +28,7 @@ Image 2 is ONLY the gift object reference. Reproduce the actual product or packa
 Image 3 is ONLY the visiting character's identity, clothing and accessories reference. Do not import its black studio background, pose or studio lighting.
 
 OUTPUT FORMAT LOCK:
-Use image 1 alone to determine the output orientation and framing. A landscape room photo produces landscape video; a portrait room photo produces portrait video; a square room photo produces square video. Never use image 2 or image 3 to determine the canvas. Preserve the opening room composition without stretching, rotating, adding borders or inventing space to fit the character. Scale the character naturally to fit the room.
+Use image 1 alone to determine the output orientation and framing. A landscape room photo produces landscape video; a portrait room photo produces portrait video; a square room photo produces square video. Never use image 2 or image 3 to determine the canvas. Start from the opening room composition without stretching, rotating, adding borders or inventing space to fit the character. Follow the selected camera requirement for subsequent framing. Scale the character naturally to fit the room.
 
 CHARACTER IDENTITY:
 ${identity}
@@ -60,6 +63,7 @@ function row(base, price) {
     description: "Дед Мороз или Санта тайно оставит ваш подарок под ёлкой. 15 секунд волшебства в вашей комнате.",
     video_prompt: prompt(), photo_prompt: "", price_rub: price, is_active: true,
     cover_url: `${base.replace(/\/$/, "")}${ASSETS}/cover.webp`,
+    preview_video_url: `${base.replace(/\/$/, "")}${ASSETS}/preview.mp4`,
     generation_mode: "happy_wan_gift_template", required_photo_count: 2,
     photo_rules: ["Комната с ёлкой — стартовый кадр", "Подарок — фото предмета или упаковки"],
     available_resolutions: ["480p", "720p", "1080p"], photo_model: "none",
