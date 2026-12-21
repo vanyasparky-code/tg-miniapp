@@ -1,5 +1,5 @@
 const SLUG = "gift_under_tree";
-const MODEL = "alibaba/happy-wan/reference-to-video";
+const MODEL = "sand/magi-2/reference-to-video";
 const ASSETS = "/assets/templates/gift-under-tree";
 
 function options(input = {}) {
@@ -12,15 +12,23 @@ function options(input = {}) {
 function prompt(input, giftCount = 1) {
   const characterImage = giftCount + 2;
   const giftReferences = Array.from({length: giftCount}, (_, i) => `Gift ${i + 1} = image ${i + 2}`).join(", ");
-  const delivery = giftCount === 1 ? "5–9 seconds: open the sack and visibly pull out the gift from image 2. 9–12 seconds: gently place it under the tree and release it." : `3–${giftCount >= 4 ? 12.5 : 12} seconds: open the sack and perform exactly ${giftCount} consecutive reach, extract, place and release actions in reference order (${giftReferences}). Each gift must fully emerge from the sack and rest on the floor before starting the next. Allocate roughly equal time to each gift, stay crouched beside the tree and work briskly with natural continuous movements. Arrange them side by side or in available spaces, never stack them where they obscure each other. All ${giftCount} gifts must be placed before departure.`;
+  const slotEnd = giftCount >= 4 ? 12.5 : 12;
+  const timedGifts = Array.from({length: giftCount}, (_, i) => {
+    const start = (3 + (slotEnd - 3) * i / giftCount).toFixed(1);
+    const end = (3 + (slotEnd - 3) * (i + 1) / giftCount).toFixed(1);
+    return `${start}–${end}s: reach into sack, extract gift ${i + 1} (image ${i + 2}), place it on floor, release.`;
+  }).join("\n");
+  const delivery = giftCount === 1 ? "5–9 seconds: open the sack and visibly pull out the gift from image 2. 9–12 seconds: gently place it under the tree and release it." : `3–${giftCount >= 4 ? 12.5 : 12} seconds: open the sack and perform exactly ${giftCount} consecutive reach, extract, place and release actions in reference order (${giftReferences}). Each gift must fully emerge from the sack and rest on the floor before starting the next. Allocate roughly equal time to each gift, stay crouched beside the tree and work briskly with natural continuous movements. Arrange them side by side or in available spaces, never stack them where they obscure each other. All ${giftCount} gifts must be placed before departure.\n${timedGifts}`;
   const { character, camera } = options(input);
   const identity = character === "santa"
     ? "Santa Claus: match the character reference's face, white beard, round glasses, red hat with white pompom, red jacket and trousers, white fur trim, black belt, black boots, white gloves and red gift sack."
     : "Slavic Ded Moroz: match the character reference's face, long white beard, embroidered red hat, ankle-length red coat with silver embroidery and white fur trim, red mittens, light-colored boots, ornate silver staff and embroidered red gift sack. He must retain the long coat and hat from the reference, not change into a Santa suit. He sets his staff upright beside him, securely leaning against a suitable surface, before handling the sack and gift with both hands. Before disappearing, he retrieves the staff. Track the staff continuously; it never duplicates or floats.";
   const cameraInstruction = camera === "handheld"
-    ? "SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. At 2–5 seconds, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. At 8–12 seconds, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer."
+    ? "SECRET HANDHELD CAMERA — RAW PHONE FOOTAGE, UNSTABILIZED: begin at image 1's exact viewpoint. The operator hides in place and films with a real phone held in their hands. Throughout the shot show small but clearly visible irregular hand tremors, tiny angular jolts, unpredictable pitch and yaw corrections, brief overshoot and imperfect settling. Natural stop-and-start movements, uneven speed, occasional mild motion blur. No gimbal, cinematic glide, stabilized floating camera or artificial rhythmic shaking. While he approaches, briefly zoom in 1.15x–1.25x toward the character with a slightly hesitant phone zoom. While he places the gifts, aim down slightly and zoom in another small step toward the gift as his hands place it beneath the tree; keep the action readable. At 12–14 seconds, zoom back out to the initial wide framing with a small imperfect hand correction. Keep the same physical filming position, no walking, orbiting or dramatic shake. Preserve room geometry and believable perspective. The character remains unaware of the hidden observer."
     : "ABSOLUTE STATIC CAMERA LOCK — TOP PRIORITY: a rigidly mounted surveillance camera records one fixed frame for all 15 seconds. The camera's optical center, position, orientation, focal length, field of view, crop and perspective are identical in every frame to image 1. All stationary background landmarks (doorframe edges, window corners, wall junctions, furniture edges and tree trunk) retain exactly the same screen coordinates and apparent size from frame 0 to frame 15. ZERO pan, tilt, roll, dolly, push-in, pull-back, zoom, handheld shake, breathing sway, parallax, reframing, stabilization drift or focus breathing. Do not follow the character or the gift. Only the character, gift, sack and localized magical particles move inside the fixed composition. If the character approaches the edge of frame, leave the original framing untouched. No camera movement during appearance, placement, disappearance or final hold.";
-  return `GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+  return `MAGI-2 REFERENCE-TO-VIDEO — GIFT UNDER THE TREE — 15-SECOND PHOTOREALISTIC SINGLE TAKE
+
+Use the ordered image references as independent visual assets. Generate one continuous real-time shot with synchronized native ambient audio. Follow the timed action beats without cuts or transitions.
 
 CAMERA REQUIREMENT — HIGHEST PRIORITY:
 ${cameraInstruction}
@@ -69,8 +77,8 @@ function row(base, price) {
     preview_video_url: `${base.replace(/\/$/, "")}${ASSETS}/preview.mp4`,
     generation_mode: "happy_wan_gift_template", required_photo_count: 2,
     photo_rules: ["Комната с ёлкой — стартовый кадр", "Подарок — фото предмета или упаковки"],
-    available_resolutions: ["480p", "720p", "1080p"], photo_model: "none",
-    video_model: "wan_reference", aspect_ratio: "auto", duration: 15, resolution: "480p",
+    available_resolutions: ["1080p", "720p"], photo_model: "none",
+    video_model: "magi_reference", aspect_ratio: "auto", duration: 15, resolution: "1080p",
   };
 }
 
@@ -86,10 +94,10 @@ function aspectRatio({width, height}) {
 
 function payload(base, photos, input, resolution) {
   if (!Array.isArray(photos) || photos.length < 2 || photos.length > 6) throw Error("Gift template requires a room photo and one to five gift photos");
-  if (!["480p", "720p", "1080p"].includes(resolution)) throw Error("Unsupported gift resolution");
+  if (!["720p", "1080p"].includes(resolution)) throw Error("Unsupported gift resolution");
   return {
     prompt: prompt(input, photos.length - 1), image_urls: [...photos, characterUrl(base, input)],
-    duration: 15, resolution, aspect_ratio: aspectRatio(input.room_dimensions), generate_audio: true,
+    duration: 15, resolution: "1080p", aspect_ratio: aspectRatio(input.room_dimensions), generate_audio: true,
   };
 }
 
