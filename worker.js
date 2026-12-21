@@ -4727,7 +4727,7 @@ async function getPlatformCatalog() {
     if (template.slug === holiday.SLUG) {
       publicTemplate.category = "new_year";
       const currentHoliday = holiday.row("https://redaktop.pro", 1);
-      Object.assign(publicTemplate, {preview_video_url: currentHoliday.preview_video_url, video_model: currentHoliday.video_model, resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions, price_rub: 1, price_tokens_by_resolution: {"720p":1,"1080p":1}});
+      Object.assign(publicTemplate, {preview_video_url: currentHoliday.preview_video_url, video_model: currentHoliday.video_model, resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions, price_rub: 1, price_tokens_by_resolution: {"1080p":1}});
     }
 
     return publicTemplate;
@@ -4883,7 +4883,7 @@ async function createPaidPlatformOrder(
     );
   }
 
-  const availableResolutions = template.slug === holiday.SLUG ? ["1080p", "720p"] : Array.isArray(template.available_resolutions)
+  const availableResolutions = template.slug === holiday.SLUG ? ["1080p"] : Array.isArray(template.available_resolutions)
     ? template.available_resolutions.map(String)
     : [String(template.resolution || "480p")];
   const selectedResolution = String(

@@ -10,7 +10,7 @@ test("holiday payload locks room orientation, builtin identity and both camera m
   const holiday = require("../holiday-template.cjs");
   for (const [width, height, ratio] of [[1920,1080,"16:9"],[1080,1920,"9:16"],[1000,1000,"1:1"],[1200,900,"4:3"]]) {
     for (const character of ["ded_moroz", "santa"]) for (const camera of ["static", "handheld"]) {
-      const body = holiday.payload("https://redaktop.pro", ["room", "gift"], {character,camera,room_dimensions:{width,height}}, "720p");
+      const body = holiday.payload("https://redaktop.pro", ["room", "gift"], {character,camera,room_dimensions:{width,height}}, "1080p");
       assert.equal(body.aspect_ratio, ratio);
       assert.equal(body.duration, 15);
       assert.equal(body.resolution, "1080p");
@@ -21,15 +21,15 @@ test("holiday payload locks room orientation, builtin identity and both camera m
       assert.match(body.prompt, /gift does NOT disappear/);
     }
   }
-  assert.throws(() => holiday.payload("base", ["room"], {}, "720p"));
+  assert.throws(() => holiday.payload("base", ["room"], {}, "1080p"));
   for (let count = 1; count <= 5; count++) {
     const photos = ["room", ...Array.from({length: count}, (_, i) => `gift${i+1}`)];
-    const body = holiday.payload("https://redaktop.pro", photos, {room_dimensions:{width:1080,height:1920}}, "720p");
+    const body = holiday.payload("https://redaktop.pro", photos, {room_dimensions:{width:1080,height:1920}}, "1080p");
     assert.deepEqual(body.image_urls.slice(0,-1), photos);
     assert.match(body.prompt, new RegExp(`Image ${count+2} is ONLY the visiting character`));
     assert.match(body.prompt, new RegExp(`Gift ${count} = image ${count+1}`));
   }
-  assert.throws(() => holiday.payload("base", Array(7).fill("photo"), {}, "720p"));
+  assert.throws(() => holiday.payload("base", Array(7).fill("photo"), {}, "1080p"));
 });
 
 test("holiday costs one token at every quality and resumes the saved provider job", async () => {

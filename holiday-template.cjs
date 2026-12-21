@@ -77,7 +77,7 @@ function row(base, price) {
     preview_video_url: `${base.replace(/\/$/, "")}${ASSETS}/preview.mp4`,
     generation_mode: "happy_wan_gift_template", required_photo_count: 2,
     photo_rules: ["Комната с ёлкой — стартовый кадр", "Подарок — фото предмета или упаковки"],
-    available_resolutions: ["1080p", "720p"], photo_model: "none",
+    available_resolutions: ["1080p"], photo_model: "none",
     video_model: "magi_reference", aspect_ratio: "auto", duration: 15, resolution: "1080p",
   };
 }
@@ -94,7 +94,7 @@ function aspectRatio({width, height}) {
 
 function payload(base, photos, input, resolution) {
   if (!Array.isArray(photos) || photos.length < 2 || photos.length > 6) throw Error("Gift template requires a room photo and one to five gift photos");
-  if (!["720p", "1080p"].includes(resolution)) throw Error("Unsupported gift resolution");
+  if (resolution !== "1080p") throw Error("Unsupported gift resolution");
   return {
     prompt: prompt(input, photos.length - 1), image_urls: [...photos, characterUrl(base, input)],
     duration: 15, resolution: "1080p", aspect_ratio: aspectRatio(input.room_dimensions), generate_audio: true,
