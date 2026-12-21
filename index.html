@@ -588,7 +588,30 @@
     async function onTelegramAuth(user){try{const account=await apiRequest("/api/auth/telegram",{method:"POST",body:{telegram_user:user}});webSessionToken=account.session_token;try{localStorage.setItem(WEB_SESSION_KEY,webSessionToken)}catch{}applyAccount(account);closeModal();await loadHistory();toast("Вход через Telegram выполнен")}catch(error){console.error("TELEGRAM LOGIN ERROR:",error);toast(error?.message||"Не удалось войти через Telegram")}}
     window.onTelegramAuth=onTelegramAuth;
     function mountTelegramLogin(){const host=document.getElementById("telegramLoginWidget");if(!host||host.dataset.ready)return;host.dataset.ready="1";const script=document.createElement("script");script.async=true;script.src="https://telegram.org/js/telegram-widget.js?22";script.dataset.telegramLogin="neuro_video_repeat_bot";script.dataset.size="large";script.dataset.radius="8";script.dataset.userpic="false";script.dataset.onauth="onTelegramAuth(user)";host.appendChild(script)}
-    function showTelegramLogin(){if(tgUser&&telegramInitData)return;openModal({eyebrow:"Вход",title:"Войти через Telegram",body:`<p>Баланс, покупки и история будут доступны и в Mini App, и в браузере.</p><div class="telegram-login-box" id="telegramLoginWidget"></div><p class="telegram-login-note">REDAKTOP не получает ваш пароль от Telegram.</p>`,actions:""});mountTelegramLogin()}
+    function directTelegramLogin(){
+      const state=crypto.randomUUID();
+      sessionStorage.setItem("redaktop_tg_login_state",state);
+      const callback=new URL(location.href);
+      callback.hash="";callback.searchParams.set("tg_login_state",state);
+      const auth=new URL("https://oauth.telegram.org/auth");
+      auth.search=new URLSearchParams({bot_id:"8677854785",origin:location.origin,return_to:callback.href}).toString();
+      location.assign(auth.href);
+    }
+    async function finishDirectTelegramLogin(){
+      const url=new URL(location.href),state=url.searchParams.get("tg_login_state");
+      if(!state)return;
+      const expected=sessionStorage.getItem("redaktop_tg_login_state");
+      sessionStorage.removeItem("redaktop_tg_login_state");
+      const encoded=new URLSearchParams(url.hash.slice(1)).get("tgAuthResult");
+      url.searchParams.delete("tg_login_state");url.hash="";
+      history.replaceState(null,"",url.pathname+url.search);
+      if(!expected||state!==expected||!encoded){toast("Вход через Telegram не завершён. Попробуйте снова.");return}
+      try{
+        const user=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));
+        await onTelegramAuth(user);
+      }catch{toast("Не удалось получить ответ Telegram. Попробуйте снова.")}
+    }
+    function showTelegramLogin(){if(tgUser&&telegramInitData)return;openModal({eyebrow:"Вход",title:"Войти через Telegram",body:`<p>Баланс, покупки и история будут доступны и в Mini App, и в браузере.</p><div class="telegram-login-box" id="telegramLoginWidget"></div><button class="button secondary full" type="button" id="directTelegramLogin" style="margin-top:12px">Открыть Telegram напрямую</button><p class="telegram-login-note">REDAKTOP не получает ваш пароль от Telegram.</p>`,actions:""});document.getElementById("directTelegramLogin").onclick=()=>{try{directTelegramLogin()}catch{toast("Не удалось открыть Telegram. Проверьте настройки браузера.")}};mountTelegramLogin()}
     async function ensureAuthenticated(){if(!hasAuth()){if(tg)showTelegramLogin();else websiteAuth.show();return false}if(!platformUserId)await loadAccount();if(!platformUserId)toast("Не удалось загрузить аккаунт");return Boolean(platformUserId)}
     async function webModal(){if(!await ensureAuthenticated())return;try{const result=await apiRequest("/api/auth/browser-link",{method:"POST",body:{init_data:telegramInitData}}),url=result.url;openModal({eyebrow:"Веб-версия",title:"Redaktop ai в браузере",body:`<p>Откройте эту защищённую ссылку: баланс и история появятся в браузере автоматически.</p><div class="link-box">${esc(location.origin+location.pathname)}</div>`,actions:`<button class="button primary full" type="button" id="openWeb"><i data-lucide="external-link"></i>Открыть в браузере</button><button class="button secondary full" type="button" id="copyWeb"><i data-lucide="copy"></i>Скопировать ссылку</button>`});document.getElementById("openWeb").onclick=()=>tg?.openLink?tg.openLink(url):open(url,"_blank","noopener,noreferrer");document.getElementById("copyWeb").onclick=async()=>{await navigator.clipboard.writeText(url);toast("Защищённая ссылка скопирована")}}catch(error){toast(error?.message||"Не удалось подготовить вход в браузере")}}
     function insufficientBalanceModal(required){if(!PACKAGES.length){toast("Пакеты временно недоступны");return}const deficit=Math.max(1,Number(required||0)-state.balance),suggested=PACKAGES.find(p=>p.tokens>=deficit)||PACKAGES[PACKAGES.length-1];openModal({eyebrow:"Недостаточно токенов",title:"Пополните баланс",body:`<p>Для этой генерации нужно <strong style="color:#fff">${formatTokens(required)}</strong>. Сейчас на балансе ${formatTokens(state.balance)}.</p>`,actions:`<button class="button primary full" type="button" id="quickTopUp"><i data-lucide="wallet-cards"></i>Пополнить на ${formatTokens(suggested.tokens)}</button><button class="button secondary full" type="button" id="allPackages">Все пакеты</button>`});document.getElementById("quickTopUp").onclick=()=>packageModal(suggested.tokens);document.getElementById("allPackages").onclick=()=>{closeModal();navigate("wallet")}}
@@ -672,6 +695,7 @@
       const catalogReady=loadTemplates();
       if(!requested)navigate("home");
       if(!tg)await websiteAuth.init();
+      if(!tg)await finishDirectTelegramLogin();
       if(hasAuth()&&!platformUserId)await loadAccount();
       await catalogReady;
       document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadAccount();if(state.view==="history")loadHistory()}});
