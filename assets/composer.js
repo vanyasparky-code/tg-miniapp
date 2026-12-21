@@ -253,3 +253,41 @@ function setupRefs(form){
   box.ondrop=e=>{e.preventDefault();box.classList.remove("drag");addRefs([...e.dataTransfer.files])};
   drawRefs();
 }
+
+function bindUploadDropZones(){
+  for(const zone of document.querySelectorAll("label.upload-zone")){
+    const input=zone.querySelector('input[type="file"]');
+    if(!input)continue;
+    const draggingFiles=event=>Array.from(event.dataTransfer?.types||[]).includes("Files");
+    zone.addEventListener("dragover",event=>{
+      if(!draggingFiles(event))return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect="copy";
+      zone.classList.add("upload-drag");
+    });
+    zone.addEventListener("dragleave",event=>{
+      if(!zone.contains(event.relatedTarget))zone.classList.remove("upload-drag");
+    });
+    zone.addEventListener("drop",event=>{
+      if(!draggingFiles(event))return;
+      event.preventDefault();
+      event.stopPropagation();
+      zone.classList.remove("upload-drag");
+      if(input.disabled||zone.closest("[inert]"))return;
+      const files=Array.from(event.dataTransfer.files);
+      if(!files.length)return;
+      const accepts=input.accept.split(",").map(value=>value.trim().toLowerCase()).filter(Boolean);
+      if(files.some(file=>!file.size||!accepts.some(type=>type.startsWith(".")?file.name.toLowerCase().endsWith(type):type.endsWith("/*")?file.type.startsWith(type.slice(0,-1)):file.type===type))){
+        toast("Недопустимый формат файла");return;
+      }
+      if(!input.multiple&&files.length!==1){toast("Добавьте один файл");return}
+      if(files.some(file=>file.size>(file.type.startsWith("image/")?64:200)*1024*1024)){
+        toast("Файл слишком большой");return;
+      }
+      const transfer=new DataTransfer();
+      files.forEach(file=>transfer.items.add(file));
+      input.files=transfer.files;
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+  }
+}

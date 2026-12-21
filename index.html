@@ -689,7 +689,7 @@
         refreshPaymentPrices();
         if(state.view==="wallet"||document.getElementById("modalBackdrop").classList.contains("open")&&document.getElementById("paymentCharge"))loadPaymentRates();
       }});
-      prepareComposer();mountComposer("home");setMode("custom");
+      prepareComposer();bindUploadDropZones();mountComposer("home");setMode("custom");
       restoreCompactDesktopMode();applyUser();renderPackages();bind();bindStudioVariantSelector();icons();updateFullscreenToggle();
       document.getElementById("websiteSignIn").onclick=()=>websiteAuth.show();
       document.getElementById("websiteSignOut").onclick=()=>websiteAuth.signOut().catch(()=>toast("Не удалось выйти. Попробуйте ещё раз."));

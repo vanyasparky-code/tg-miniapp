@@ -205,4 +205,5 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .custom-layout .composer-footer #customAction{width:100%;min-width:0}
 .custom-layout #customGenerateButton{width:100%;min-height:46px;gap:8px;flex-wrap:wrap;height:auto;padding:10px;font-size:15px}
 #customVideoTitle,.custom-layout .field{min-width:0;overflow-wrap:anywhere}
+.upload-zone.upload-drag{border-color:var(--red-bright);background:#e5445026;outline:2px solid #ff657066;outline-offset:2px}
 @media(max-width:620px){#refBox{flex-basis:100%;padding:12px 14px}#refGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
