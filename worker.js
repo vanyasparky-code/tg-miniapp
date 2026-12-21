@@ -9,6 +9,7 @@ const { Readable } = require("stream");
 const ffmpegPath = require("ffmpeg-static");
 const ffprobePath = require("ffprobe-static").path;
 const sharp = require("sharp");
+const holiday = require("./holiday-template.cjs");
 const { checkBody, starsMatch, exactAmount, checkImage } = require("./guards.cjs");
 
 const supabase = createClient(
@@ -282,6 +283,7 @@ const SUPPORT_URL =
 const CHANNEL_URL = "https://t.me/neuro_video_repeat";
 const BOT_WELCOME_IMAGE_URL = `${MINI_APP_URL}/assets/redaktop-logo.png`;
 const BUILT_IN_TEMPLATE_ROWS = Object.freeze([
+  Object.freeze(holiday.row("https://redaktop.pro", 1)),
   Object.freeze({
     slug: "rap_in_car",
     title: "Рэп в машине",
@@ -2924,6 +2926,43 @@ async function processSeedanceEditTemplateOrder(order, template) {
   }
 }
 
+async function processHolidayTemplateOrder(order) {
+  const photoUrls = await orderPhotoUrlsForProvider(order);
+  const roomDimensions = order.template_options?.room_dimensions || await checkImage(photoUrls[0], GENJUTSU_MAX_IMAGE_BYTES, sharp);
+  const payload = holiday.payload("https://redaktop.pro", photoUrls, {...order.template_options, room_dimensions: roomDimensions}, order.selected_resolution || "480p");
+  const { error: processingError } = await supabase.from("orders").update({
+    status: "processing", updated_at: new Date().toISOString(),
+  }).eq("id", order.id);
+  if (processingError) throw new Error(`Holiday order update failed: ${processingError.message}`);
+
+  let requestId = order.provider_request_id;
+  let statusUrl = order.provider_status_url;
+  if (!requestId) {
+    const request = await createGeneration(holiday.MODEL, payload);
+    requestId = request.generationId;
+    statusUrl = request.statusUrl;
+    const { error } = await supabase.from("orders").update({
+      provider_request_id: requestId, provider_status_url: statusUrl,
+      updated_at: new Date().toISOString(),
+    }).eq("id", order.id);
+    if (error) throw new Error(`Holiday request save failed: ${error.message}`);
+  }
+  const videoUrl = await pollGeneration(requestId, statusUrl, GENJUTSU_POLL_TIMEOUT_MS);
+  const { error } = await supabase.from("orders").update({
+    status: "completed", video_url: videoUrl, error_message: null,
+    updated_at: new Date().toISOString(),
+  }).eq("id", order.id);
+  if (error) throw new Error(`Holiday result save failed: ${error.message}`);
+  try {
+    await sendTelegramVideo(order.telegram_user_id, videoUrl);
+    await supabase.from("orders").update({
+      bot_message_sent: true, bot_message_sent_at: new Date().toISOString(),
+    }).eq("id", order.id);
+  } catch (error) {
+    console.error("Holiday template delivery failed:", order.id, error.message);
+  }
+}
+
 async function processOrder(order) {
   console.log("Processing order:", order.id);
 
@@ -2984,6 +3023,11 @@ async function processOrder(order) {
 
   if (templateError || !template) {
     throw new Error(`Template not found: ${order.template_slug}`);
+  }
+
+  if (template.generation_mode === "happy_wan_gift_template") {
+    await processHolidayTemplateOrder(order);
+    return;
   }
 
   if (template.generation_mode === "genjutsu_motion_template") {
@@ -4655,6 +4699,13 @@ async function getPlatformCatalog() {
       publicTemplate.video_variants = RAP_IN_STUDIO_VIDEO_VARIANTS;
     }
 
+    if (template.slug === holiday.SLUG) {
+      publicTemplate.category = "new_year";
+      publicTemplate.price_tokens_by_resolution = Object.fromEntries(
+        ["480p", "720p", "1080p"].map(resolution => [resolution, getTemplateTokenPrice(template, resolution)])
+      );
+    }
+
     return publicTemplate;
   });
 
@@ -4684,6 +4735,9 @@ function getTemplateTokenPrice(
   resolution = "480p",
   templateOptions = {}
 ) {
+  if (template?.generation_mode === "happy_wan_gift_template") {
+    return 1;
+  }
   if (template?.generation_mode === "seedance_2_5_edit_template") {
     return calculateSeedancePricing({
       version: "2.5",
@@ -4789,7 +4843,9 @@ async function createPaidPlatformOrder(
           }
         : template.slug === "popstar"
           ? { keep_guard: requestedTemplateOptions?.keep_guard === true }
-          : {};
+          : template.slug === holiday.SLUG
+            ? holiday.options(requestedTemplateOptions)
+            : {};
   const requiredPhotoCount = getTemplateRequiredPhotoCount(
     template,
     templateOptions
@@ -4836,7 +4892,10 @@ async function createPaidPlatformOrder(
   }
 
   for(const path of normalizedPhotoUrls){
-    await checkImage(telegramUser.authUserId ? await signWebUpload(path) : path,GENJUTSU_MAX_IMAGE_BYTES,sharp);
+    const dimensions = await checkImage(telegramUser.authUserId ? await signWebUpload(path) : path,GENJUTSU_MAX_IMAGE_BYTES,sharp);
+    if (template.slug === holiday.SLUG && path === normalizedPhotoUrls[0] && !templateOptions.room_dimensions) {
+      templateOptions.room_dimensions = dimensions;
+    }
   }
   const orderId = crypto.randomUUID();
   const now = new Date().toISOString();

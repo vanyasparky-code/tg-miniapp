@@ -6,6 +6,37 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 
+test("holiday payload locks room orientation, builtin identity and both camera modes", () => {
+  const holiday = require("../holiday-template.cjs");
+  for (const [width, height, ratio] of [[1920,1080,"16:9"],[1080,1920,"9:16"],[1000,1000,"1:1"],[1200,900,"4:3"]]) {
+    for (const character of ["ded_moroz", "santa"]) for (const camera of ["static", "handheld"]) {
+      const body = holiday.payload("https://redaktop.pro", ["room", "gift"], {character,camera,room_dimensions:{width,height}}, "720p");
+      assert.equal(body.aspect_ratio, ratio);
+      assert.equal(body.duration, 15);
+      assert.deepEqual(body.image_urls.slice(0,2), ["room", "gift"]);
+      assert.ok(body.image_urls[2].endsWith(character+".webp"));
+      assert.match(body.prompt, camera === "static" ? /STATIC CAMERA/ : /SECRET HANDHELD CAMERA/);
+      assert.match(body.prompt, /gift does NOT disappear/);
+    }
+  }
+  assert.throws(() => holiday.payload("base", ["room"], {}, "720p"));
+});
+
+test("holiday costs one token at every quality and resumes the saved provider job", async () => {
+  const {context,database} = workerFixture();
+  for (const resolution of ["480p","720p","1080p"]) {
+    assert.equal(context.getTemplateTokenPrice({generation_mode:"happy_wan_gift_template",price_rub:999}, resolution), 1);
+  }
+  const updates=[];
+  database.from=()=>({update: values=>({eq:async()=>{updates.push(values);return {}}})});
+  context.orderPhotoUrlsForProvider=async()=>["room", "gift"];
+  context.createGeneration=async()=>{throw Error("Must reuse saved request")};
+  context.pollGeneration=async(id)=>{assert.equal(id,"saved");return "result"};
+  context.sendTelegramVideo=async()=>{};
+  await context.processHolidayTemplateOrder({id:"test",provider_request_id:"saved",template_options:{room_dimensions:{width:1920,height:1080}}});
+  assert.equal(updates.find(row=>row.status==="completed").video_url,"result");
+});
+
 test("Seedance references include every clip and audio but only bill video seconds",async()=>{
   const {context,database}=workerFixture();
   const input={model_key:"seedance_2_5_reference",video_urls:["auth-a/1.mp4","auth-a/2.mp4"],audio_urls:["auth-a/s.mp3"],duration:5,resolution:"720p"};

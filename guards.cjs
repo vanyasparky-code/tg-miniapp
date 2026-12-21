@@ -37,6 +37,8 @@ async function checkImage(url,limit,sharp) {
     const meta=await image.metadata();
     if(meta.format!==kind||meta.pages>1)throw invalid();
     await image.resize(64,64,{fit:"inside"}).toBuffer();
+    const rotated = meta.orientation >= 5 && meta.orientation <= 8;
+    return {width: rotated ? meta.height : meta.width, height: rotated ? meta.width : meta.height};
   } catch {throw invalid()}
 }
 module.exports={checkBody,starsMatch,exactAmount,checkImage};

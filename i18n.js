@@ -1,5 +1,18 @@
 (function () {
   const entries = `
+Новый год|Merry christmas|Merry christmas
+Подарок под ёлку|A Gift Under the Tree|Un regalo bajo el árbol
+Выберите персонажа|Choose your character|Elige tu personaje
+Славянский Дед Мороз|Slavic Ded Moroz|Ded Moroz eslavo
+Санта Клаус|Santa Claus|Papá Noel
+Персонаж уже добавлен. Загрузите только комнату и подарок.|The character is included. Upload only the room and gift.|El personaje ya está incluido. Sube solo la habitación y el regalo.
+Движение камеры|Camera movement|Movimiento de cámara
+Статично|Static|Estática
+Скрытая съёмка с рук|Secret handheld filming|Grabación discreta a mano
+15 секунд. Формат видео — по фото комнаты.|15 seconds. Video orientation follows your room photo.|15 segundos. El formato sigue la foto de la habitación.
+По фото комнаты|From room photo|Según la foto de la habitación
+Комната с ёлкой — стартовый кадр|Room with a Christmas tree — opening frame|Habitación con árbol — primer fotograma
+Подарок — фото предмета или упаковки|Gift — photo of the item or packaging|Regalo — foto del objeto o su embalaje
 Основное|Workspace|Espacio de trabajo
 Настройки|Settings|Ajustes
 Режим|Mode|Modo
