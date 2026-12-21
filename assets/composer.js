@@ -1,4 +1,5 @@
 const videoFamilies = {
+  "MAGI-2": {magi_text:"Текст",magi_image:"Изображение",magi_reference:"Референсы"},
   "Happy Wan": {wan_text:"Текст",wan_image:"Изображение",wan_reference:"Референсы",wan_edit:"Монтаж",wan_extend:"Продолжение"},
   "Seedance 2.5": {seedance_2_5_text:"Текст", seedance_2_5_image:"Изображение", seedance_2_5_reference:"Референсы", seedance_2_5_edit:"Монтаж"},
   "Seedance 2.0": {seedance_2_reference:"Референсы"},
@@ -29,7 +30,7 @@ function syncModelControls(models,key) {
   const mode=document.getElementById("workflowSelect");
   const config=models[key], video=state.customType==="video";
   const groups=registeredFamilies[state.customType];
-  const group=config.registered?"api:"+config.label:config.wan?"Happy Wan":config.seedance?"Seedance "+config.version:"Genjutsu";
+  const group=config.registered?"api:"+config.label:config.magi?"MAGI-2":config.wan?"Happy Wan":config.seedance?"Seedance "+config.version:"Genjutsu";
   const modes=config.registered?groups.get(config.label):video?videoFamilies[group]:{};
   document.getElementById("workflowField").hidden=automatic(config)||!config.registered&&Object.keys(modes).length<2;
   const builtin=video?Object.keys(videoFamilies).map(name=>new Option(name,name))
@@ -134,7 +135,7 @@ function mountComposer(view) {
 }
 let refs=[],refsBusy=false,refRevision=0;
 const automatic=c=>Boolean(c?.seedance||c?.wan&&!c.registered);
-const canUseRefsOnly=c=>c?.seedance&&c.workflow==="reference"&&refs.length>0;
+const canUseRefsOnly=c=>((c?.seedance&&c.workflow==="reference")||(c?.magi&&c.workflow!=="text"))&&refs.length>0;
 const refFiles=kind=>refs.filter(r=>r.kind===kind).map(r=>r.file);
 const missingVisual=c=>c?.version==="2.0"&&c.seedance&&!refs.some(r=>r.kind!=="audio");
 const refSeconds=()=>refs.reduce((sum,r)=>sum+(r.kind==="video"?r.seconds:0),0);
@@ -152,8 +153,8 @@ function clearRefs(){
 }
 function routeRefs(action){
   const c=customModel();
-  const base=c.wan?"wan":c.version==="2.0"?"seedance_2":"seedance_2_5";
-  const suffix=action||(refs.length||base==="seedance_2"?"reference":"text");
+  const base=c.magi?"magi":c.wan?"wan":c.version==="2.0"?"seedance_2":"seedance_2_5";
+  const suffix=action||(c.magi&&refs.length&&refs.length<=2&&refs.every(r=>r.kind==="image")?"image":refs.length||base==="seedance_2"?"reference":"text");
   document.getElementById("modelSelect").value=base+"_"+suffix;
   drawRefs();
   renderCustomControls();
@@ -193,7 +194,7 @@ function drawRefs(){
   if(refs.length&&c.version!=="2.0"){
     const choices=[["reference","Референсы"]];
     if(refs.length<=2&&refs.every(r=>r.kind==="image"))choices.push(["image","По кадрам"]);
-    if(refs.length===1&&refs[0].kind==="video"){
+    if(!c.magi&&refs.length===1&&refs[0].kind==="video"){
       choices.push(["edit","Монтаж"]);
       if(c.wan)choices.push(["extend","Продолжение"]);
     }
@@ -208,11 +209,12 @@ function drawRefs(){
 async function addRefs(files){
   if(refsBusy||state.customSubmitting||!files.length)return;
   const c=customModel(),rev=++refRevision,pending=[];
-  const caps=c.wan?[50,10,10]:c.version==="2.0"?[9,3,3]:[30,10,10];
+  const caps=c.magi?[10,5,5]:c.wan?[50,10,10]:c.version==="2.0"?[9,3,3]:[30,10,10];
   refsBusy=true;updateGenerateAvailability();
   try{
     for(const file of files){
       const kind=file.type.split("/")[0],index=["image","video","audio"].indexOf(kind);
+      if(c.magi&&(file.size>(kind==="image"?30:kind==="audio"?15:200)*1048576||kind==="video"&&!["video/mp4","video/quicktime"].includes(file.type)||kind==="audio"&&!["audio/mpeg","audio/wav","audio/x-wav"].includes(file.type)))throw Error("MAGI-2: проверьте формат и размер файла");
       if(index<0||!file.size||file.size>(kind==="image"?64:200)*1048576)throw Error("Проверьте тип и размер файла");
       if([...refs,...pending].filter(r=>r.kind===kind).length>=caps[index])throw Error("Лимит файлов этого типа: "+caps[index]);
       const r={kind,file,url:URL.createObjectURL(file),seconds:0};pending.push(r);
@@ -227,8 +229,10 @@ async function addRefs(files){
       if(kind!=="image"){
         r.seconds=el.duration;
         if(!Number.isFinite(r.seconds)||r.seconds<=0)throw Error("Не удалось определить длительность");
+        if(c.magi&&(r.seconds<2||r.seconds>30))throw Error("MAGI-2: каждый ролик и аудио от 2 до 30 секунд");
       }
     }
+    if(c.magi&&["video","audio"].some(kind=>[...refs,...pending].filter(r=>r.kind===kind).reduce((n,r)=>n+r.seconds,0)>30))throw Error("MAGI-2: суммарно до 30 секунд видео и до 30 секунд аудио");
     if(refSeconds()+pending.reduce((n,r)=>n+(r.kind==="video"?r.seconds:0),0)>45)throw Error("Общая длительность видео не должна превышать 45 секунд");
     if(!refs.length&&innerWidth>620)document.getElementById("composerAdvanced").open=true;
     refs.push(...pending.splice(0));routeRefs();

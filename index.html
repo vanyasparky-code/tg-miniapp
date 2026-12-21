@@ -192,6 +192,9 @@
         grok_imagine_2:{label:"Grok Imagine 2.0",ratios:["auto","1:1","1:2","2:1","3:2","2:3","4:3","3:4","16:9","9:16"],qualities:[["low","Низкое"],["medium","Среднее"]],resolutions:[["1k","1K"],["2k","2K"]]}
       },
       video:{
+        magi_text:{...happyWan("text"),label:"MAGI-2",magi:true,maxDuration:30,resolutions:["1080p"],ratios:["16:9","9:16","1:1","4:3","3:4","21:9"]},
+        magi_image:{...happyWan("image",1,2),label:"MAGI-2",magi:true,requiresPrompt:false,maxDuration:30,resolutions:["1080p"],ratios:["16:9","9:16","1:1","4:3","3:4","21:9"]},
+        magi_reference:{...happyWan("reference",0,10,5,true),label:"MAGI-2",magi:true,requiresPrompt:false,maxDuration:30,resolutions:["1080p"],ratios:["16:9","9:16","1:1","4:3","3:4","21:9"]},
         wan_text:happyWan("text"),
         wan_image:happyWan("image",1,2),
         wan_reference:happyWan("reference",0,50,10,true),
@@ -335,7 +338,7 @@
       document.getElementById("generateAudioField").hidden=!(seedance||rules?.sound);
       document.getElementById("bitrateField").hidden=!(seedance&&config.version==="2.5");
       document.getElementById("outputFormatField").hidden=!(config.seedance&&config.workflow==="text");
-      document.getElementById("durationSelect").min=config.wan?2:4;
+      document.getElementById("durationSelect").min=config.wan&&!config.magi?2:4;
       const durationSelect=document.getElementById("durationSelect");durationSelect.max=config.maxDuration||15;if(Number(durationSelect.value)>Number(durationSelect.max))durationSelect.value=durationSelect.max;document.getElementById("durationValue").textContent=durationSelect.value;
       document.getElementById("customPrompt").placeholder=state.customType==="photo"?"Опишите изображение, стиль, свет и композицию":config.requiresPrompt?"Опишите, что должно произойти в видео":"Необязательно: уточните сцену, движение и желаемые изменения";
       if(genjutsu||seedance||config.registered){

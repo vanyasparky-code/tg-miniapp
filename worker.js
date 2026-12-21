@@ -157,6 +157,9 @@ function wan(endpoint,mode,maxImages=0,maxVideos=0,maxAudio=0){
     minImages:mode==="i2v"?1:0,maxImages,maxVideos,maxAudio,maxDuration:45,requiresPrompt:true};
 }
 const CUSTOM_VIDEO_MODELS = Object.freeze({
+  magi_text:{...wan("text-to-video","t2v"),modelId:"sand/magi-2/text-to-video",label:"MAGI-2",magi:true},
+  magi_image:{...wan("image-to-video","i2v",2),modelId:"sand/magi-2/image-to-video",label:"MAGI-2",magi:true,requiresPrompt:false},
+  magi_reference:{...wan("reference-to-video","r2v",10,5,5),modelId:"sand/magi-2/reference-to-video",label:"MAGI-2",magi:true,requiresPrompt:false},
   wan_text:wan("text-to-video","t2v"),
   wan_image:wan("image-to-video","i2v",2),
   wan_reference:wan("reference-to-video","r2v",50,10,10),
@@ -525,6 +528,11 @@ function calculateSeedancePricing({
 }
 
 function wanPricing(model,seconds,duration,resolution){
+  if(model.magi){
+    if(resolution!=="1080p"||!Number.isInteger(duration)||duration<4||duration>30||!Number.isFinite(seconds)||seconds<0||seconds>30)
+      throw createHttpError("Проверьте параметры MAGI-2",400);
+    return {...calculateGenerationRetailPrice(Number((duration*0.08).toFixed(6)),100),billableDurationSeconds:duration};
+  }
   const rate=({"480p":0.05,"720p":0.10,"1080p":0.20})[resolution];
   const edit=model.workflow==="video_edit";
   if(typeof rate!=="number"||!Number.isFinite(seconds)||seconds<0||seconds>45||
@@ -3289,11 +3297,12 @@ function buildCustomGenerationPayload(generation) {
     const {videos,audio,endOnly}=generation.wan_media;
     const payload={prompt:generation.prompt,resolution:generation.resolution,
       generate_audio:generation.generate_audio,duration:model.workflow==="video_edit"?-1:generation.duration};
+    if(model.magi&&!payload.prompt)delete payload.prompt;
     if(model.maxVideos===1)payload.video_url=videos[0];
     else payload.aspect_ratio=generation.aspect_ratio;
     if(model.workflow==="i2v"){
-      if(!endOnly)payload.image_url=imageUrls[0];
-      if(endOnly||imageUrls[1])payload.end_image_url=imageUrls.at(-1);
+      if(model.magi||!endOnly)payload.image_url=imageUrls[0];
+      if((!model.magi&&endOnly)||imageUrls[1])payload.end_image_url=imageUrls.at(-1);
     }else if(imageUrls.length)payload.image_urls=imageUrls;
     if(model.workflow==="r2v"&&videos.length)payload.video_urls=videos;
     if(audio.length)payload.audio_urls=audio;
@@ -4993,7 +5002,7 @@ async function normalizeGenjutsuImageUrls(imageUrls, model, telegramUserId, auth
       : normalizeUploadedMediaUrl(url, "Изображение", telegramUserId)
   );
   for(const path of normalized){
-    await checkImage(authUserId ? await signWebUpload(path) : path,GENJUTSU_MAX_IMAGE_BYTES,sharp);
+    await checkImage(authUserId ? await signWebUpload(path) : path,model.magi?30*1024*1024:GENJUTSU_MAX_IMAGE_BYTES,sharp);
   }
 
   return normalized;
@@ -5016,13 +5025,17 @@ async function measureWan(model,input,identity){
     throw createHttpError("Проверьте материалы Happy Wan",400);
   const owned=url=>identity.authUserId?validateWebUpload(url,identity.authUserId):normalizeUploadedMediaUrl(url,"Файл",identity.id);
   const media={videos:videos.map(owned),audio:audio.map(owned),endOnly:input.end_only===true&&input.image_urls?.length===1};
-  let seconds=0;
+  if(model.magi&&(media.videos.some(path=>! /\.(mp4|mov)(?:\?|$)/i.test(path))||media.audio.some(path=>! /\.(mp3|wav)(?:\?|$)/i.test(path))))throw createHttpError("MAGI-2: MP4/MOV и MP3/WAV",400);
+  let seconds=0,audioSeconds=0;
   for(const [kind,paths] of [["wan",media.videos],["audio",media.audio]]){
     for(const path of paths){
       const meta=await probeVideoUrl(identity.authUserId?await signWebUpload(path):path,kind);
+      if(model.magi&&(meta.duration<2||meta.duration>30||meta.size>(kind==="audio"?15:200)*1024*1024))throw createHttpError("Проверьте длительность и размер референса MAGI-2",400);
       if(kind==="wan")seconds+=meta.duration;
+      else audioSeconds+=meta.duration;
     }
   }
+  if(model.magi&&(seconds>30||audioSeconds>30))throw createHttpError("Видео и аудио: не более 30 секунд суммарно каждого типа",400);
   return {media,duration:Number(seconds.toFixed(6))};
 }
 
@@ -5070,7 +5083,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
 
   const resolution = snapshot?snapshot.resolution||"default":String(input?.resolution || "720p").trim();
   const isSeedance = Boolean(model.workflow);
-  const allowedResolutions = isSeedance
+  const allowedResolutions = model.magi?["1080p"]:isSeedance
     ? model.version === "2.0"
       ? Object.keys(SEEDANCE_RESOLUTION_SHORT_EDGE)
       : ["480p", "720p", "1080p"]
@@ -5086,7 +5099,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
 
   const prompt = String(input?.prompt || "").trim();
 
-  if (prompt.length > (model.wan?25000:10000)) {
+  if (prompt.length > (model.magi?15000:model.wan?25000:10000)) {
     throw createHttpError(
       "Промпт не должен превышать 10 000 символов",
       400,
@@ -5198,7 +5211,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
   }
 
   const aspectRatio = snapshot?snapshot.ratio||"16:9":String(input?.aspect_ratio || "16:9");
-  if(model.wan && aspectRatio!=="auto"&&!SEEDANCE_ASPECT_RATIOS.includes(aspectRatio))
+  if(model.wan && (model.magi||aspectRatio!=="auto")&&!SEEDANCE_ASPECT_RATIOS.includes(aspectRatio))
     throw createHttpError("Некорректный формат",400);
 
   if (

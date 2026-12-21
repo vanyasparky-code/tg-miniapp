@@ -45,6 +45,25 @@ test("holiday costs one token at every quality and resumes the saved provider jo
   assert.equal(updates.find(row=>row.status==="completed").video_url,"result");
 });
 
+test("MAGI-2 bills requested output only and preserves reference media",async()=>{
+  const {context,database}=workerFixture();
+  let draft;
+  database.from=()=>({insert:async row=>{draft=row;return {}},update:()=>({eq:async()=>({})})});
+  database.rpc=async()=>({data:500});
+  context.upsertPlatformUser=async()=>({id:"profile",balance_tokens:1000});
+  context.signWebUpload=async p=>"https://example.invalid/"+p;
+  context.probeVideoUrl=async()=>({duration:10,size:1000});
+  const input={model_key:"magi_reference",video_urls:["auth-a/1.mp4","auth-a/2.mp4"],audio_urls:["auth-a/s.mp3"],duration:5,resolution:"1080p",aspect_ratio:"16:9"};
+  await context.createPaidCustomGeneration({authUserId:"auth-a"},input);
+  assert.equal(draft.provider_cost_usd,0.4);
+  assert.equal(draft.billed_seconds,5);
+  const payload=context.buildCustomGenerationPayload(draft);
+  assert.deepEqual([...payload.video_urls],input.video_urls);
+  assert.deepEqual([...payload.audio_urls],input.audio_urls);
+  assert.equal(payload.prompt,undefined);
+  await assert.rejects(context.createPaidCustomGeneration({authUserId:"auth-a"},{...input,resolution:"720p"}),/1080p/);
+});
+
 test("Seedance references include every clip and audio but only bill video seconds",async()=>{
   const {context,database}=workerFixture();
   const input={model_key:"seedance_2_5_reference",video_urls:["auth-a/1.mp4","auth-a/2.mp4"],audio_urls:["auth-a/s.mp3"],duration:5,resolution:"720p"};
