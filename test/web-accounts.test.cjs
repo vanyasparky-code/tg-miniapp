@@ -20,6 +20,14 @@ test("holiday payload locks room orientation, builtin identity and both camera m
     }
   }
   assert.throws(() => holiday.payload("base", ["room"], {}, "720p"));
+  for (let count = 1; count <= 5; count++) {
+    const photos = ["room", ...Array.from({length: count}, (_, i) => `gift${i+1}`)];
+    const body = holiday.payload("https://redaktop.pro", photos, {room_dimensions:{width:1080,height:1920}}, "720p");
+    assert.deepEqual(body.image_urls.slice(0,-1), photos);
+    assert.match(body.prompt, new RegExp(`Image ${count+2} is ONLY the visiting character`));
+    assert.match(body.prompt, new RegExp(`Gift ${count} = image ${count+1}`));
+  }
+  assert.throws(() => holiday.payload("base", Array(7).fill("photo"), {}, "720p"));
 });
 
 test("holiday costs one token at every quality and resumes the saved provider job", async () => {

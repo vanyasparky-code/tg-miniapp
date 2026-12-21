@@ -4852,9 +4852,9 @@ async function createPaidPlatformOrder(
     templateOptions
   );
 
-  if (normalizedPhotoUrls.length !== requiredPhotoCount) {
+  if (template.slug === holiday.SLUG ? normalizedPhotoUrls.length < 2 || normalizedPhotoUrls.length > 6 : normalizedPhotoUrls.length !== requiredPhotoCount) {
     throw createHttpError(
-      `Для этого шаблона нужно ровно ${requiredPhotoCount} фото`,
+      template.slug === holiday.SLUG ? "Добавьте фото комнаты и от 1 до 5 фото подарков" : `Для этого шаблона нужно ровно ${requiredPhotoCount} фото`,
       400,
       "INVALID_PHOTO_COUNT"
     );

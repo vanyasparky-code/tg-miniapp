@@ -5,7 +5,10 @@
 Выберите персонажа|Choose your character|Elige tu personaje
 Славянский Дед Мороз|Slavic Ded Moroz|Ded Moroz eslavo
 Санта Клаус|Santa Claus|Papá Noel
-Персонаж уже добавлен. Загрузите только комнату и подарок.|The character is included. Upload only the room and gift.|El personaje ya está incluido. Sube solo la habitación y el regalo.
+Персонаж уже добавлен. Загрузите комнату и от 1 до 5 подарков.|The character is included. Upload the room and 1–5 gifts.|El personaje ya está incluido. Sube la habitación y de 1 a 5 regalos.
+Подарки — от 1 до 5 фото в порядке доставки|Gifts — 1 to 5 photos in delivery order|Regalos — de 1 a 5 fotos en orden de entrega
+Добавьте фото комнаты и 1–5 подарков|Add a room photo and 1–5 gifts|Añade una foto de la habitación y de 1 a 5 regalos
+Добавьте фото комнаты и от 1 до 5 фото подарков|Add a room photo and 1 to 5 gift photos|Añade una foto de la habitación y de 1 a 5 fotos de regalos
 Движение камеры|Camera movement|Movimiento de cámara
 Статично|Static|Estática
 Скрытая съёмка с рук|Secret handheld filming|Grabación discreta a mano
