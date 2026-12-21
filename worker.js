@@ -157,6 +157,9 @@ function wan(endpoint,mode,maxImages=0,maxVideos=0,maxAudio=0){
     minImages:mode==="i2v"?1:0,maxImages,maxVideos,maxAudio,maxDuration:45,requiresPrompt:true};
 }
 const CUSTOM_VIDEO_MODELS = Object.freeze({
+  wan_prime_text:{...wan("text-to-video","t2v"),modelId:"alibaba/wan-3.0-prime/text-to-video",label:"Wan 3.0 Prime",prime:true},
+  wan_prime_image:{...wan("image-to-video","i2v",2),modelId:"alibaba/wan-3.0-prime/image-to-video",label:"Wan 3.0 Prime",prime:true},
+  wan_prime_reference:{...wan("reference-to-video","r2v",10,5,5),modelId:"alibaba/wan-3.0-prime/reference-to-video",label:"Wan 3.0 Prime",prime:true},
   magi_text:{...wan("text-to-video","t2v"),modelId:"sand/magi-2/text-to-video",label:"MAGI-2",magi:true},
   magi_image:{...wan("image-to-video","i2v",2),modelId:"sand/magi-2/image-to-video",label:"MAGI-2",magi:true,requiresPrompt:false},
   magi_reference:{...wan("reference-to-video","r2v",10,5,5),modelId:"sand/magi-2/reference-to-video",label:"MAGI-2",magi:true,requiresPrompt:false},
@@ -528,6 +531,11 @@ function calculateSeedancePricing({
 }
 
 function wanPricing(model,seconds,duration,resolution){
+  if(model.prime){
+    const rates=seconds>0?{"480p":0.1013,"720p":0.2084,"1080p":0.4341}:{"480p":0.051,"720p":0.105,"1080p":0.21};
+    if(!Object.hasOwn(rates,resolution)||!Number.isInteger(duration)||duration<2||duration>30||!Number.isFinite(seconds)||seconds<0||seconds>30||seconds>0&&model.workflow!=="r2v")throw createHttpError("Проверьте параметры Wan 3.0 Prime",400);
+    return {...calculateGenerationRetailPrice(Number((duration*rates[resolution]).toFixed(6)),100),billableDurationSeconds:duration};
+  }
   if(model.magi){
     if(resolution!=="1080p"||!Number.isInteger(duration)||duration<4||duration>30||!Number.isFinite(seconds)||seconds<0||seconds>30)
       throw createHttpError("Проверьте параметры MAGI-2",400);
@@ -3300,9 +3308,10 @@ function buildCustomGenerationPayload(generation) {
     if(model.magi&&!payload.prompt)delete payload.prompt;
     if(model.maxVideos===1)payload.video_url=videos[0];
     else payload.aspect_ratio=generation.aspect_ratio;
+    if(model.prime&&payload.aspect_ratio==="auto")payload.aspect_ratio="adaptive";
     if(model.workflow==="i2v"){
-      if(model.magi||!endOnly)payload.image_url=imageUrls[0];
-      if((!model.magi&&endOnly)||imageUrls[1])payload.end_image_url=imageUrls.at(-1);
+      if(model.magi||model.prime||!endOnly)payload.image_url=imageUrls[0];
+      if((!model.magi&&!model.prime&&endOnly)||imageUrls[1])payload.end_image_url=imageUrls.at(-1);
     }else if(imageUrls.length)payload.image_urls=imageUrls;
     if(model.workflow==="r2v"&&videos.length)payload.video_urls=videos;
     if(audio.length)payload.audio_urls=audio;
@@ -5023,17 +5032,19 @@ async function measureWan(model,input,identity){
     throw createHttpError("Проверьте материалы Happy Wan",400);
   const owned=url=>identity.authUserId?validateWebUpload(url,identity.authUserId):normalizeUploadedMediaUrl(url,"Файл",identity.id);
   const media={videos:videos.map(owned),audio:audio.map(owned),endOnly:input.end_only===true&&input.image_urls?.length===1};
+  if(model.prime&&((input.image_urls?.length||0)+videos.length>10||media.audio.some(path=>! /\.(mp3|wav)(?:\?|$)/i.test(path))))throw createHttpError("Wan 3.0 Prime: до 10 фото и видео суммарно, аудио MP3/WAV",400);
   if(model.magi&&(media.videos.some(path=>! /\.(mp4|mov)(?:\?|$)/i.test(path))||media.audio.some(path=>! /\.(mp3|wav)(?:\?|$)/i.test(path))))throw createHttpError("MAGI-2: MP4/MOV и MP3/WAV",400);
   let seconds=0,audioSeconds=0;
   for(const [kind,paths] of [["wan",media.videos],["audio",media.audio]]){
     for(const path of paths){
       const meta=await probeVideoUrl(identity.authUserId?await signWebUpload(path):path,kind);
+      if(model.prime&&(meta.duration>30||kind==="wan"&&meta.duration<1))throw createHttpError("Проверьте длительность референса Wan 3.0 Prime",400);
       if(model.magi&&(meta.duration<2||meta.duration>30||meta.size>(kind==="audio"?15:200)*1024*1024))throw createHttpError("Проверьте длительность и размер референса MAGI-2",400);
       if(kind==="wan")seconds+=meta.duration;
       else audioSeconds+=meta.duration;
     }
   }
-  if(model.magi&&(seconds>30||audioSeconds>30))throw createHttpError("Видео и аудио: не более 30 секунд суммарно каждого типа",400);
+  if((model.magi||model.prime)&&(seconds>30||audioSeconds>30))throw createHttpError("Видео и аудио: не более 30 секунд суммарно каждого типа",400);
   return {media,duration:Number(seconds.toFixed(6))};
 }
 
@@ -5209,6 +5220,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
   }
 
   const aspectRatio = snapshot?snapshot.ratio||"16:9":String(input?.aspect_ratio || "16:9");
+  if(model.prime&&!["auto","16:9","4:3","1:1","3:4","9:16"].includes(aspectRatio))throw createHttpError("Некорректный формат Wan 3.0 Prime",400);
   if(model.wan && (model.magi||aspectRatio!=="auto")&&!SEEDANCE_ASPECT_RATIOS.includes(aspectRatio))
     throw createHttpError("Некорректный формат",400);
 

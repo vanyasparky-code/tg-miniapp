@@ -53,6 +53,25 @@ test("holiday costs one token at every quality and resumes the saved provider jo
   assert.equal(updates.find(row=>row.status==="completed").video_url,"result");
 });
 
+test("Wan Prime uses output duration and a higher rate only for video input",async()=>{
+  const {context,database}=workerFixture();
+  let draft;
+  database.from=()=>({insert:async row=>{draft=row;return {}},update:()=>({eq:async()=>({})})});
+  database.rpc=async()=>({data:500});
+  context.upsertPlatformUser=async()=>({id:"profile",balance_tokens:1000});
+  context.signWebUpload=async p=>"https://example.invalid/"+p;
+  context.probeVideoUrl=async()=>({duration:10,size:1000});
+  const base={prompt:"Scene",duration:5,resolution:"1080p",aspect_ratio:"auto"};
+  await context.createPaidCustomGeneration({authUserId:"auth-a"},{...base,model_key:"wan_prime_text"});
+  assert.equal(draft.provider_cost_usd,1.05);
+  assert.equal(context.buildCustomGenerationPayload(draft).aspect_ratio,"adaptive");
+  await context.createPaidCustomGeneration({authUserId:"auth-a"},{...base,model_key:"wan_prime_reference",video_urls:["auth-a/1.mp4"],audio_urls:["auth-a/s.mp3"]});
+  assert.equal(draft.provider_cost_usd,2.1705);
+  assert.equal(draft.billed_seconds,5);
+  assert.deepEqual([...context.buildCustomGenerationPayload(draft).video_urls],["auth-a/1.mp4"]);
+  await assert.rejects(context.createPaidCustomGeneration({authUserId:"auth-a"},{...base,model_key:"wan_prime_text",duration:31}));
+});
+
 test("MAGI-2 bills requested output only and preserves reference media",async()=>{
   const {context,database}=workerFixture();
   let draft;
