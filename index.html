@@ -192,6 +192,10 @@
         grok_imagine_2:{label:"Grok Imagine 2.0",ratios:["auto","1:1","1:2","2:1","3:2","2:3","4:3","3:4","16:9","9:16"],qualities:[["low","Низкое"],["medium","Среднее"]],resolutions:[["1k","1K"],["2k","2K"]]}
       },
       video:{
+        muse_text:{...happyWan("text"),label:"Muse Video 2.0",muse:true,maxDuration:30,resolutions:["720p"],ratios:["16:9","9:16","1:1","4:3","3:4","21:9"]},
+        muse_reference:{...happyWan("reference",0,20,5,true),label:"Muse Video 2.0",muse:true,maxDuration:30,resolutions:["720p"],ratios:["16:9","9:16","1:1","4:3","3:4","21:9"]},
+        muse_edit:{...happyWan("edit",0,20,1),label:"Muse Video 2.0",muse:true,maxDuration:30,resolutions:["720p"],ratios:["16:9","9:16","1:1","4:3","3:4","21:9"]},
+        muse_extend:{...happyWan("extend",0,20,6,true),label:"Muse Video 2.0",muse:true,maxDuration:30,resolutions:["720p"],ratios:["16:9","9:16","1:1","4:3","3:4","21:9"]},
         wan_prime_text:{...happyWan("text"),label:"Wan 3.0 Prime",prime:true,maxDuration:30,ratios:[["auto","adaptive"],"16:9","4:3","1:1","3:4","9:16"]},
         wan_prime_image:{...happyWan("image",1,2),label:"Wan 3.0 Prime",prime:true,maxDuration:30,ratios:[["auto","adaptive"],"16:9","4:3","1:1","3:4","9:16"]},
         wan_prime_reference:{...happyWan("reference",0,10,5,true),label:"Wan 3.0 Prime",prime:true,maxDuration:30,ratios:[["auto","adaptive"],"16:9","4:3","1:1","3:4","9:16"]},
@@ -344,11 +348,11 @@
       document.getElementById("customReferencesField").hidden=!referencesEnabled;
       document.getElementById("customPricingField").hidden=!(genjutsu||seedance||config.registered);
       document.getElementById("presetField").hidden=!config.restyle;
-      document.getElementById("durationField").hidden=!(seedance&&config.workflow!=="edit");
-      document.getElementById("generateAudioField").hidden=!(seedance||rules?.sound);
+      document.getElementById("durationField").hidden=!(seedance&&(config.muse||config.workflow!=="edit"));
+      document.getElementById("generateAudioField").hidden=config.muse||!(seedance||rules?.sound);
       document.getElementById("bitrateField").hidden=!(seedance&&config.version==="2.5");
       document.getElementById("outputFormatField").hidden=!(config.seedance&&config.workflow==="text");
-      document.getElementById("durationSelect").min=config.wan&&!config.magi?2:4;
+      document.getElementById("durationSelect").min=config.wan&&!config.magi&&!config.muse?2:4;
       const durationSelect=document.getElementById("durationSelect");durationSelect.max=config.maxDuration||15;if(Number(durationSelect.value)>Number(durationSelect.max))durationSelect.value=durationSelect.max;document.getElementById("durationValue").textContent=durationSelect.value;
       document.getElementById("customPrompt").placeholder=state.customType==="photo"?"Опишите изображение, стиль, свет и композицию":config.requiresPrompt?"Опишите, что должно произойти в видео":"Необязательно: уточните сцену, движение и желаемые изменения";
       if(genjutsu||seedance||config.registered){

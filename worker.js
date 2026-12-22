@@ -156,6 +156,10 @@ function wan(endpoint,mode,maxImages=0,maxVideos=0,maxAudio=0){
     minImages:mode==="i2v"?1:0,maxImages,maxVideos,maxAudio,maxDuration:45,requiresPrompt:true};
 }
 const CUSTOM_VIDEO_MODELS = Object.freeze({
+  muse_text:{...wan("text-to-video","t2v"),modelId:"meta/muse-video-2.0/text-to-video",label:"Muse Video 2.0",muse:true},
+  muse_reference:{...wan("reference-to-video","r2v",20,5,5),modelId:"meta/muse-video-2.0/reference-to-video",label:"Muse Video 2.0",muse:true},
+  muse_edit:{...wan("edit","muse_edit",20,1),modelId:"meta/muse-video-2.0/edit",label:"Muse Video 2.0",muse:true},
+  muse_extend:{...wan("extend","muse_extend",20,6,5),modelId:"meta/muse-video-2.0/extend",label:"Muse Video 2.0",muse:true},
   wan_prime_text:{...wan("text-to-video","t2v"),modelId:"alibaba/wan-3.0-prime/text-to-video",label:"Wan 3.0 Prime",prime:true},
   wan_prime_image:{...wan("image-to-video","i2v",2),modelId:"alibaba/wan-3.0-prime/image-to-video",label:"Wan 3.0 Prime",prime:true},
   wan_prime_reference:{...wan("reference-to-video","r2v",10,5,5),modelId:"alibaba/wan-3.0-prime/reference-to-video",label:"Wan 3.0 Prime",prime:true},
@@ -526,6 +530,12 @@ function calculateSeedancePricing({
 }
 
 function wanPricing(model,seconds,duration,resolution){
+  if(model.muse){
+    const source=model.workflow==="muse_edit"||model.workflow==="muse_extend";
+    if(resolution!=="720p"||!Number.isInteger(duration)||duration<4||duration>30||!Number.isFinite(seconds)||seconds<0||seconds>30||source&&seconds<4||model.workflow==="t2v"&&seconds!==0)
+      throw createHttpError("Muse Video 2.0: проверьте длительность и разрешение",400);
+    return {...calculateGenerationRetailPrice(Number((duration*0.08).toFixed(6)),100),billableDurationSeconds:duration};
+  }
   if(model.prime){
     const rates=seconds>0?{"480p":0.1013,"720p":0.2084,"1080p":0.4341}:{"480p":0.051,"720p":0.105,"1080p":0.21};
     if(!Object.hasOwn(rates,resolution)||!Number.isInteger(duration)||duration<2||duration>30||!Number.isFinite(seconds)||seconds<0||seconds>30||seconds>0&&model.workflow!=="r2v")throw createHttpError("Проверьте параметры Wan 3.0 Prime",400);
@@ -3298,6 +3308,16 @@ function buildCustomGenerationPayload(generation) {
 
   if(model?.wan){
     const {videos,audio,endOnly}=generation.wan_media;
+    if(model.muse){
+      const payload={prompt:generation.prompt,duration:generation.duration,resolution:generation.resolution,aspect_ratio:generation.aspect_ratio};
+      const source=model.workflow==="muse_edit"||model.workflow==="muse_extend";
+      if(source)payload.video_url=videos[0];
+      const references=source?videos.slice(1):videos;
+      if(references.length)payload.video_urls=references;
+      if(imageUrls.length)payload.image_urls=imageUrls;
+      if(audio.length)payload.audio_urls=audio;
+      return payload;
+    }
     const payload={prompt:generation.prompt,resolution:generation.resolution,
       generate_audio:generation.generate_audio,duration:model.workflow==="video_edit"?-1:generation.duration};
     if(model.magi&&!payload.prompt)delete payload.prompt;
@@ -5028,6 +5048,7 @@ async function measureWan(model,input,identity){
     (!model.media&&model.maxVideos===1&&videos.length!==1)||input.video_url||
     (model.workflow==="r2v"&&!videos.length&&!audio.length&&!input.image_urls?.length))
     throw createHttpError("Проверьте материалы Happy Wan",400);
+  if(model.muse&&model.workflow==="muse_extend"&&!videos.length)throw createHttpError("Muse Video 2.0: добавьте исходное видео",400);
   const owned=url=>identity.authUserId?validateWebUpload(url,identity.authUserId):normalizeUploadedMediaUrl(url,"Файл",identity.id);
   const media={videos:videos.map(owned),audio:audio.map(owned),endOnly:input.end_only===true&&input.image_urls?.length===1};
   if(model.prime&&((input.image_urls?.length||0)+videos.length>10||media.audio.some(path=>! /\.(mp3|wav)(?:\?|$)/i.test(path))))throw createHttpError("Wan 3.0 Prime: до 10 фото и видео суммарно, аудио MP3/WAV",400);
@@ -5038,11 +5059,13 @@ async function measureWan(model,input,identity){
       const meta=await probeVideoUrl(identity.authUserId?await signWebUpload(path):path,kind);
       if(model.prime&&(meta.duration>30||kind==="wan"&&meta.duration<1))throw createHttpError("Проверьте длительность референса Wan 3.0 Prime",400);
       if(model.magi&&(meta.duration<2||meta.duration>30||meta.size>(kind==="audio"?15:200)*1024*1024))throw createHttpError("Проверьте длительность и размер референса MAGI-2",400);
+      if(model.muse&&kind==="wan"&&(!Number.isFinite(meta.duration)||meta.duration<4||meta.duration>30))throw createHttpError("Muse Video 2.0: каждый ролик от 4 до 30 секунд",400);
       if(kind==="wan")seconds+=meta.duration;
       else audioSeconds+=meta.duration;
     }
   }
   if((model.magi||model.prime)&&(seconds>30||audioSeconds>30))throw createHttpError("Видео и аудио: не более 30 секунд суммарно каждого типа",400);
+  if(model.muse&&seconds>30)throw createHttpError("Muse Video 2.0: до 30 секунд видео суммарно",400);
   return {media,duration:Number(seconds.toFixed(6))};
 }
 
@@ -5090,7 +5113,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
 
   const resolution = snapshot?snapshot.resolution||"default":String(input?.resolution || "720p").trim();
   const isSeedance = Boolean(model.workflow);
-  const allowedResolutions = model.magi?["1080p"]:isSeedance
+  const allowedResolutions = model.muse?["720p"]:model.magi?["1080p"]:isSeedance
     ? model.version === "2.0"
       ? Object.keys(SEEDANCE_RESOLUTION_SHORT_EDGE)
       : ["480p", "720p", "1080p"]
@@ -5106,7 +5129,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
 
   const prompt = String(input?.prompt || "").trim();
 
-  if (prompt.length > (model.magi?15000:model.wan?25000:10000)) {
+  if (prompt.length > (model.muse?32000:model.magi?15000:model.wan?25000:10000)) {
     throw createHttpError(
       "Промпт не должен превышать 10 000 символов",
       400,
@@ -5219,7 +5242,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
 
   const aspectRatio = snapshot?snapshot.ratio||"16:9":String(input?.aspect_ratio || "16:9");
   if(model.prime&&!["auto","16:9","4:3","1:1","3:4","9:16"].includes(aspectRatio))throw createHttpError("Некорректный формат Wan 3.0 Prime",400);
-  if(model.wan && (model.magi||aspectRatio!=="auto")&&!SEEDANCE_ASPECT_RATIOS.includes(aspectRatio))
+  if(model.wan && (model.muse||model.magi||aspectRatio!=="auto")&&!SEEDANCE_ASPECT_RATIOS.includes(aspectRatio))
     throw createHttpError("Некорректный формат",400);
 
   if (
@@ -5581,6 +5604,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
           !["480p","720p","1080p","4k"].includes(resolution)||
           typeof aspect_ratio!=="string"||!(/^(auto|\d{1,2}:\d{1,2})$/).test(aspect_ratio))throw createHttpError("Invalid estimate",400);
       const model=CUSTOM_VIDEO_MODELS[model_key];
+      if(model.muse&&!SEEDANCE_ASPECT_RATIOS.includes(aspect_ratio))throw createHttpError("Invalid Muse aspect ratio",400);
       const estimate=model.wan?wanPricing(model,seconds,duration,resolution):model.workflow ? calculateSeedancePricing({
         version:model.version,inputVideoSeconds:seconds,
         generatedVideoSeconds:model.workflow==="seedance_edit"?seconds:duration,

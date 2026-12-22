@@ -199,6 +199,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #refGrid .refRemove svg{width:15px;height:15px}
 #refGrid .refPlay{position:absolute;inset:0;width:100%;align-content:end;padding:4px;background:linear-gradient(transparent 45%,#000b);font-size:11px;gap:6px}
 #refGrid .refPlay svg{width:30px}
+#refGrid .refSource{position:absolute;top:3px;left:3px;max-width:calc(100% - 30px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;background:#09090bdb;color:#fff;border-radius:4px;padding:3px;font-size:10px}
 #refActions button,#refReset{font-size:12px;padding:6px 9px;margin-top:8px}
 #refBox #refReset{margin:0 0 7px auto;border:0;background:none;color:#bdb7c2}
 #refBox [hidden],.custom-layout #customPricingField{display:none!important}

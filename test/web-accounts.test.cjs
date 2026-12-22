@@ -6,6 +6,42 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 
+test("Muse routes four modes, bills only output seconds, and validates measured clips",async()=>{
+  const {context,database}=workerFixture();
+  const models=vm.runInContext("CUSTOM_VIDEO_MODELS",context);
+  let draft,charged;
+  database.from=()=>({insert:async row=>{draft=row;return {}},update:()=>({eq:async()=>({})})});
+  database.rpc=async(name,args)=>{charged=args.p_tokens;return {data:1000-charged}};
+  context.upsertPlatformUser=async()=>({id:"profile",balance_tokens:1000});
+  context.signWebUpload=async p=>"https://example.invalid/"+p;
+  let clipDuration=5;
+  context.probeVideoUrl=async()=>({duration:clipDuration,size:1000});
+  const base={prompt:"Scene",duration:10,resolution:"720p",aspect_ratio:"16:9"};
+  const v="auth-a/v.mp4",a="auth-a/a.mp3";
+  for(const [mode,endpoint,videos,audio] of [["text","text-to-video",[],[]],["reference","reference-to-video",[v],[a]],["edit","edit",[v],[]],["extend","extend",[v,v],[a]]]){
+    await context.createPaidCustomGeneration({authUserId:"auth-a"},{...base,model_key:"muse_"+mode,video_urls:videos,audio_urls:audio});
+    assert.equal(draft.model_id,"meta/muse-video-2.0/"+endpoint);
+    assert.equal(draft.provider_cost_usd,.8);
+    assert.equal(draft.billed_seconds,10);
+    assert.equal(charged,context.calculateGenerationRetailPrice(.8,100).priceTokens);
+    const body=context.buildCustomGenerationPayload(draft);
+    assert.equal(body.duration,10);
+    assert.equal(body.aspect_ratio,"16:9");
+    assert.equal(body.generate_audio,undefined);
+    if(mode==="edit"||mode==="extend")assert.equal(body.video_url,v);
+    if(mode==="reference"||mode==="extend")assert.deepEqual([...body.video_urls],[v]);
+    if(audio.length)assert.deepEqual([...body.audio_urls],[a]);
+  }
+  assert.throws(()=>context.wanPricing(models.muse_text,0,3,"720p"));
+  assert.throws(()=>context.wanPricing(models.muse_text,0,10,"1080p"));
+  charged=null;clipDuration=3;
+  await assert.rejects(context.createPaidCustomGeneration({authUserId:"auth-a"},{...base,model_key:"muse_edit",video_urls:[v]}));
+  assert.equal(charged,null);
+  clipDuration=16;
+  await assert.rejects(context.createPaidCustomGeneration({authUserId:"auth-a"},{...base,model_key:"muse_extend",video_urls:[v,v]}));
+  assert.equal(charged,null);
+});
+
 test("holiday payload locks room orientation, builtin identity and both camera modes", () => {
   const holiday = require("../holiday-template.cjs");
   for (const [width, height, ratio] of [[1920,1080,"16:9"],[1080,1920,"9:16"],[1000,1000,"1:1"],[1200,900,"4:3"]]) {
