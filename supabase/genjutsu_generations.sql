@@ -43,7 +43,7 @@ create table if not exists public.custom_generations (
   billed_seconds integer not null check (billed_seconds >= 4),
   provider_cost_usd numeric(14, 6) not null check (provider_cost_usd > 0),
   usd_rub_rate numeric(12, 4) not null check (usd_rub_rate > 0),
-  markup_multiplier numeric(8, 4) not null default 2 check (markup_multiplier = 2),
+  markup_multiplier numeric(14, 4) not null default 2 check (markup_multiplier > 1),
   retail_price_rub numeric(14, 2) not null check (retail_price_rub > 0),
   charged_tokens bigint not null check (charged_tokens > 0),
   provider_request_id text,

@@ -50,6 +50,7 @@ output{color:#ffd69c;max-width:70%}h2{font-size:20px;margin-top:0}
 </form></div></main>
 <script>
 /* IMPORTER */
+/* PRICING */
 const $=id=>document.getElementById(id),form=$('editor'),f=form.elements;
 let row=null,rows=[],media=null;
 function update(){
@@ -66,8 +67,8 @@ function update(){
  const input=media?.videos.max?Number($('sample').value):0;
  const seconds=(media?.edit?input:Number(f.duration.value))+($('billing').value==='total'?input:0);
  const usd=Number((Number(f.cost.value)*(f.unit.value==='second'?seconds:1)).toFixed(6));
- const tokens=Math.ceil((usd*100+Math.max(usd*100,30))/2.25);
- $('price').textContent=usd>0?'Закупка $'+usd+' · Продажа '+tokens+' токенов ('+(tokens*2.25).toFixed(2)+' ₽)':'';
+ const quote=usd>0?retailQuote(usd*100):null;
+ $('price').textContent=quote?'Закупка $'+usd+' · Продажа '+quote.tokens+' токенов ('+quote.rubles.toFixed(2)+' ₽) · Наценка '+(quote.markup*100).toFixed(1)+'%':'';
 }
 function edit(item){
  form.hidden=false;

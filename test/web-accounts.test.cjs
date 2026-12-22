@@ -38,10 +38,10 @@ test("holiday payload locks room orientation, builtin identity and both camera m
   assert.throws(() => holiday.payload("base", Array(7).fill("photo"), {}, "1080p"));
 });
 
-test("holiday costs one token at every quality and resumes the saved provider job", async () => {
+test("holiday uses model pricing at every quality and resumes the saved provider job", async () => {
   const {context,database} = workerFixture();
-  for (const resolution of ["480p","720p","1080p"]) {
-    assert.equal(context.getTemplateTokenPrice({generation_mode:"happy_wan_gift_template",price_rub:999}, resolution), 1);
+  for (const [resolution,tokens] of [["480p",64],["720p",114],["1080p",205]]) {
+    assert.equal(context.getTemplateTokenPrice({generation_mode:"happy_wan_gift_template",price_rub:999}, resolution), tokens);
   }
   const updates=[];
   database.from=()=>({update: values=>({eq:async()=>{updates.push(values);return {}}})});
@@ -145,7 +145,7 @@ test("Imported media modes measure video only, enforce limits and retain request
     assert.equal(charged,null);
     await submit(ref?[v,v]:[v],ref||edit?[a]:[]);
     assert.equal(draft.provider_cost_usd,ref?5:edit?4:3);
-    assert.equal(charged,ref?445:edit?356:267);
+    assert.equal(charged,ref?312:edit?261:205);
     const payload=context.buildCustomGenerationPayload(draft);
     assert.equal(payload.duration,edit?-1:5);
     if(ref)assert.deepEqual(payload.video_urls,[v,v]);else assert.equal(payload.video_url,v);
@@ -173,7 +173,7 @@ test("Published models pin price, endpoint and payload; stale revisions cannot c
   assert.deepEqual({...context.buildCustomGenerationPayload(draft)},{prompt:"Scene"});
   await submit();
   assert.equal(draft.model_id,"example/video");
-  assert.equal(charged,54);
+  assert.equal(charged,53);
   assert.equal(context.buildCustomGenerationPayload(draft).duration,6);
   query.data[0].revision++;charged=null;
   await assert.rejects(submit(),/Обновите/);
@@ -206,18 +206,18 @@ test("Happy Wan queues references at measured cost and rejects overlong input be
   assert.equal(draft.billed_seconds,14);
   assert.equal(draft.provider_cost_usd,1.4);
   assert.equal(status,"queued");
-  assert.equal(charged,125);
+  assert.equal(charged,108);
   seconds=23;charged=null;
   await assert.rejects(context.createPaidCustomGeneration(identity,input),/Happy Wan/);
   assert.equal(charged,null);
 });
 
-test("Retail pricing doubles cost with a 30 ruble minimum profit",()=>{
+test("Retail pricing interpolates markup with a 30 ruble minimum profit",()=>{
   const {context}=workerFixture();
-  for(const [usd,tokens] of [[0.001,14],[0.255,25],[0.3,27],[0.525,47],[1.05,94],[2.1705,193]]){
+  for(const [usd,tokens] of [[0.001,14],[0.255,28],[0.3,32],[0.525,47],[1.05,84],[2.1705,154]]){
     const price=context.calculateGenerationRetailPrice(usd,100);
     assert.equal(price.priceTokens,tokens);
-    assert.ok(price.retailPriceRub-price.providerCostRub>=Math.max(price.providerCostRub,30)-0.005);
+    assert.ok(price.retailPriceRub-price.providerCostRub>=30-0.005);
   }
 });
 
@@ -230,7 +230,7 @@ test("Happy Wan prices all measured input seconds plus output, edits double inpu
   assert.equal(price("wan_reference",10,5).providerCostUsd,.75);
   assert.equal(price("wan_edit",10,5).providerCostUsd,1);
   assert.equal(price("wan_extend",2.5,5,"1080p").providerCostUsd,1.5);
-  assert.equal(price("wan_text",0,5).priceTokens,25);
+  assert.equal(price("wan_text",0,5).priceTokens,27);
   assert.throws(()=>price("wan_reference",45.1,5));
   assert.throws(()=>price("wan_extend",0,5));
   assert.throws(()=>price("wan_text",0,46));
@@ -259,7 +259,7 @@ test("Happy Wan payloads use only mode-specific fields",()=>{
 test("Tektonik uses the standard server rates for 14 seconds", () => {
   const {context}=workerFixture();
   const t={slug:"tektonik",duration:14,generation_mode:"genjutsu_motion_template"};
-  assert.deepEqual(["480p","720p","1080p"].map(r=>context.getTemplateTokenPrice(t,r)),[198,425,1016]);
+  assert.deepEqual(["480p","720p","1080p"].map(r=>context.getTemplateTokenPrice(t,r)),[157,301,661]);
 });
 
 test("Telegram upload references belong to the authenticated user", () => {

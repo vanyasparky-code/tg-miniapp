@@ -10,6 +10,7 @@ const ffmpegPath = require("ffmpeg-static");
 const ffprobePath = require("ffprobe-static").path;
 const sharp = require("sharp");
 const holiday = require("./holiday-template.cjs");
+const { retailQuote } = require("./deploy/firstvds/admin/pricing.cjs");
 const { checkBody, starsMatch, exactAmount, checkImage } = require("./guards.cjs");
 
 const supabase = createClient(
@@ -62,10 +63,8 @@ const TOKEN_PACKAGES = {
   "tokens-5000": { id: "tokens-5000", tokens: 5000, basePriceRub: 12500, priceRub: 11250, discountPercent: 10 },
 };
 const TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
-const GENJUTSU_RETAIL_MULTIPLIER = 2;
 const TOKEN_VALUE_RUB = 2.5;
 const MIN_EFFECTIVE_TOKEN_VALUE_RUB = TOKEN_VALUE_RUB * 0.9;
-const MIN_GENERATION_PROFIT_RUB = 30;
 const GENJUTSU_USD_RUB_RATE = 100;
 const WEB_SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 const HISTORY_DOWNLOAD_MAX_AGE_SECONDS = 10 * 60;
@@ -172,7 +171,6 @@ const CUSTOM_VIDEO_MODELS = Object.freeze({
   ...SEEDANCE_MODELS,
 });
 const SEEDANCE_USD_RUB_RATE = 100;
-const SEEDANCE_RETAIL_MULTIPLIER = 2;
 const SEEDANCE_FPS = 24;
 const SEEDANCE_DURATION_MIN = 4;
 const SEEDANCE_DURATION_MAX = 15;
@@ -425,11 +423,7 @@ function calculateGenerationRetailPrice(
   }
 
   const providerCostRub = costUsd * rubRate;
-  const targetRetailPriceRub = providerCostRub + Math.max(providerCostRub, MIN_GENERATION_PROFIT_RUB);
-  const priceTokens = Math.ceil(
-    targetRetailPriceRub / MIN_EFFECTIVE_TOKEN_VALUE_RUB
-  );
-  const retailPriceRub = priceTokens * MIN_EFFECTIVE_TOKEN_VALUE_RUB;
+  const {tokens: priceTokens, rubles: retailPriceRub, markup} = retailQuote(providerCostRub, MIN_EFFECTIVE_TOKEN_VALUE_RUB);
 
   return {
     providerCostUsd: Number(costUsd.toFixed(6)),
@@ -438,6 +432,7 @@ function calculateGenerationRetailPrice(
     retailPriceRub: Number(retailPriceRub.toFixed(2)),
     profitRub: Number((retailPriceRub - providerCostRub).toFixed(2)),
     priceTokens,
+    markupMultiplier: 1 + markup,
   };
 }
 
@@ -2699,7 +2694,7 @@ async function processGenjutsuTemplateOrder(order, template) {
     .from("orders")
     .update({
       status: "processing",
-      price_rub: getTemplateTokenPrice(
+      price_rub: order.paid ? order.price_rub : getTemplateTokenPrice(
         template,
         resolution,
         order.template_options
@@ -2849,7 +2844,7 @@ async function processSeedanceEditTemplateOrder(order, template) {
     .from("orders")
     .update({
       status: "processing",
-      price_rub: getTemplateTokenPrice(template, resolution),
+      price_rub: order.paid ? order.price_rub : getTemplateTokenPrice(template, resolution),
       updated_at: now,
     })
     .eq("id", order.id);
@@ -4700,7 +4695,8 @@ async function getPlatformCatalog() {
 
     if (
       template.generation_mode === "genjutsu_motion_template" ||
-      template.generation_mode === "seedance_2_5_edit_template"
+      template.generation_mode === "seedance_2_5_edit_template" ||
+      template.generation_mode === "happy_wan_gift_template"
     ) {
       publicTemplate.resolution = "480p";
       publicTemplate.price_tokens_by_resolution = Object.fromEntries(
@@ -4711,6 +4707,8 @@ async function getPlatformCatalog() {
           ]
         )
       );
+      publicTemplate.price_rub_by_resolution = Object.fromEntries(Object.entries(publicTemplate.price_tokens_by_resolution).map(([resolution, tokens]) => [resolution, Number((tokens * MIN_EFFECTIVE_TOKEN_VALUE_RUB).toFixed(2))]));
+      publicTemplate.price_rub = publicTemplate.price_rub_by_resolution["480p"];
     }
 
     if (template.slug === "rap_in_studio") {
@@ -4720,7 +4718,7 @@ async function getPlatformCatalog() {
     if (template.slug === holiday.SLUG) {
       publicTemplate.category = "new_year";
       const currentHoliday = holiday.row("https://redaktop.pro", 1);
-      Object.assign(publicTemplate, {preview_video_url: currentHoliday.preview_video_url, video_model: currentHoliday.video_model, resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions, price_rub: 1, price_tokens_by_resolution: {"480p":1,"720p":1,"1080p":1}});
+      Object.assign(publicTemplate, {preview_video_url: currentHoliday.preview_video_url, video_model: currentHoliday.video_model, resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions});
     }
 
     return publicTemplate;
@@ -4753,7 +4751,7 @@ function getTemplateTokenPrice(
   templateOptions = {}
 ) {
   if (template?.generation_mode === "happy_wan_gift_template") {
-    return 1;
+    return wanPricing({workflow:"reference_to_video",maxVideos:10},0,15,resolution).priceTokens;
   }
   if (template?.generation_mode === "seedance_2_5_edit_template") {
     return calculateSeedancePricing({
@@ -5295,9 +5293,7 @@ async function createPaidCustomGeneration(telegramUser, input) {
     billed_seconds: billedSeconds,
     provider_cost_usd: pricing.providerCostUsd,
     usd_rub_rate: pricing.usdRubRate,
-    markup_multiplier: isSeedance
-      ? SEEDANCE_RETAIL_MULTIPLIER
-      : GENJUTSU_RETAIL_MULTIPLIER,
+    markup_multiplier: pricing.markupMultiplier,
     retail_price_rub: pricing.retailPriceRub,
     charged_tokens: pricing.priceTokens,
     error_message: "Awaiting token reservation",
@@ -5575,7 +5571,8 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
     if (requestUrl.pathname === "/api/estimate" && req.method === "POST") {
       const {model_key, resolution, aspect_ratio, seconds, duration} = await readJsonRequest(req);
       if(typeof model_key==="string"&&model_key.startsWith("api_")){
-        sendJsonResponse(res,200,{tokens:modelPrice(await publishedModels(model_key),seconds).priceTokens});
+      const estimate=modelPrice(await publishedModels(model_key),seconds);
+      sendJsonResponse(res,200,{tokens:estimate.priceTokens,rubles:estimate.retailPriceRub});
         return true;
       }
       if(typeof model_key!=="string"||!Object.hasOwn(CUSTOM_VIDEO_MODELS,model_key)||
@@ -5589,7 +5586,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
         generatedVideoSeconds:model.workflow==="seedance_edit"?seconds:duration,
         resolution,aspectRatio:aspect_ratio
       }) : calculateGenjutsuPricing(seconds,resolution);
-      sendJsonResponse(res,200,{tokens:estimate.priceTokens});
+      sendJsonResponse(res,200,{tokens:estimate.priceTokens,rubles:estimate.retailPriceRub});
       return true;
     }
 
@@ -5826,9 +5823,17 @@ async function ensureBuiltInTemplates() {
   const currentHoliday = holiday.row("https://redaktop.pro", 1);
   const {error: holidayError} = await supabase.from("templates").update({
     video_model: currentHoliday.video_model, video_prompt: currentHoliday.video_prompt,
-    resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions, price_rub: 1,
+    resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions,
   }).eq("slug", holiday.SLUG);
   if (holidayError) throw new Error(`Holiday template sync failed: ${holidayError.message}`);
+  const {data: pricedTemplates,error: pricingError} = await supabase.from("templates").select("*").eq("is_active",true).in("generation_mode",["genjutsu_motion_template","seedance_2_5_edit_template","happy_wan_gift_template"]);
+  if(pricingError) throw Error(`Template pricing sync failed: ${pricingError.message}`);
+  for(const template of pricedTemplates || []) {
+    const rubles=Math.ceil(getTemplateTokenPrice(template,"480p") * MIN_EFFECTIVE_TOKEN_VALUE_RUB);
+    if(template.price_rub===rubles) continue;
+    const {error}=await supabase.from("templates").update({price_rub:rubles}).eq("slug",template.slug);
+    if(error) throw Error(`Template price sync failed: ${error.message}`);
+  }
   console.log("Built-in templates synchronized");
 }
 
