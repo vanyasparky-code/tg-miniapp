@@ -65,7 +65,7 @@ const TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const GENJUTSU_RETAIL_MULTIPLIER = 2;
 const TOKEN_VALUE_RUB = 2.5;
 const MIN_EFFECTIVE_TOKEN_VALUE_RUB = TOKEN_VALUE_RUB * 0.9;
-const GENERATION_PROFIT_RUB = 300;
+const MIN_GENERATION_PROFIT_RUB = 30;
 const GENJUTSU_USD_RUB_RATE = 100;
 const WEB_SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 const HISTORY_DOWNLOAD_MAX_AGE_SECONDS = 10 * 60;
@@ -425,7 +425,7 @@ function calculateGenerationRetailPrice(
   }
 
   const providerCostRub = costUsd * rubRate;
-  const targetRetailPriceRub = providerCostRub + GENERATION_PROFIT_RUB;
+  const targetRetailPriceRub = providerCostRub + Math.max(providerCostRub, MIN_GENERATION_PROFIT_RUB);
   const priceTokens = Math.ceil(
     targetRetailPriceRub / MIN_EFFECTIVE_TOKEN_VALUE_RUB
   );

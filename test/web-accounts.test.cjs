@@ -145,7 +145,7 @@ test("Imported media modes measure video only, enforce limits and retain request
     assert.equal(charged,null);
     await submit(ref?[v,v]:[v],ref||edit?[a]:[]);
     assert.equal(draft.provider_cost_usd,ref?5:edit?4:3);
-    assert.equal(charged,ref?356:edit?312:267);
+    assert.equal(charged,ref?445:edit?356:267);
     const payload=context.buildCustomGenerationPayload(draft);
     assert.equal(payload.duration,edit?-1:5);
     if(ref)assert.deepEqual(payload.video_urls,[v,v]);else assert.equal(payload.video_url,v);
@@ -167,13 +167,13 @@ test("Published models pin price, endpoint and payload; stale revisions cannot c
   context.upsertPlatformUser=async()=>({id:"profile",balance_tokens:1000});
   const submit=()=>context.createPaidCustomGeneration({authUserId:"auth-a"},{model_key:"api_"+id+"_1",prompt:"Scene",duration:29});
   await submit();
-  assert.equal(charged,138);
+  assert.equal(charged,18);
   assert.equal(draft.output_format,"image");
   Object.assign(config,{kind:"video",path:"example/video",duration:6,unit:"second",sendDuration:true});
   assert.deepEqual({...context.buildCustomGenerationPayload(draft)},{prompt:"Scene"});
   await submit();
   assert.equal(draft.model_id,"example/video");
-  assert.equal(charged,160);
+  assert.equal(charged,54);
   assert.equal(context.buildCustomGenerationPayload(draft).duration,6);
   query.data[0].revision++;charged=null;
   await assert.rejects(submit(),/Обновите/);
@@ -206,10 +206,19 @@ test("Happy Wan queues references at measured cost and rejects overlong input be
   assert.equal(draft.billed_seconds,14);
   assert.equal(draft.provider_cost_usd,1.4);
   assert.equal(status,"queued");
-  assert.equal(charged,196);
+  assert.equal(charged,125);
   seconds=23;charged=null;
   await assert.rejects(context.createPaidCustomGeneration(identity,input),/Happy Wan/);
   assert.equal(charged,null);
+});
+
+test("Retail pricing doubles cost with a 30 ruble minimum profit",()=>{
+  const {context}=workerFixture();
+  for(const [usd,tokens] of [[0.001,14],[0.255,25],[0.3,27],[0.525,47],[1.05,94],[2.1705,193]]){
+    const price=context.calculateGenerationRetailPrice(usd,100);
+    assert.equal(price.priceTokens,tokens);
+    assert.ok(price.retailPriceRub-price.providerCostRub>=Math.max(price.providerCostRub,30)-0.005);
+  }
 });
 
 test("Happy Wan prices all measured input seconds plus output, edits double input",()=>{
@@ -221,7 +230,7 @@ test("Happy Wan prices all measured input seconds plus output, edits double inpu
   assert.equal(price("wan_reference",10,5).providerCostUsd,.75);
   assert.equal(price("wan_edit",10,5).providerCostUsd,1);
   assert.equal(price("wan_extend",2.5,5,"1080p").providerCostUsd,1.5);
-  assert.equal(price("wan_text",0,5).priceTokens,145);
+  assert.equal(price("wan_text",0,5).priceTokens,25);
   assert.throws(()=>price("wan_reference",45.1,5));
   assert.throws(()=>price("wan_extend",0,5));
   assert.throws(()=>price("wan_text",0,46));
@@ -250,7 +259,7 @@ test("Happy Wan payloads use only mode-specific fields",()=>{
 test("Tektonik uses the standard server rates for 14 seconds", () => {
   const {context}=workerFixture();
   const t={slug:"tektonik",duration:14,generation_mode:"genjutsu_motion_template"};
-  assert.deepEqual(["480p","720p","1080p"].map(r=>context.getTemplateTokenPrice(t,r)),[233,346,642]);
+  assert.deepEqual(["480p","720p","1080p"].map(r=>context.getTemplateTokenPrice(t,r)),[198,425,1016]);
 });
 
 test("Telegram upload references belong to the authenticated user", () => {
