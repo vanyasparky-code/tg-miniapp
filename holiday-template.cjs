@@ -15,27 +15,57 @@ function prompt(input, giftCount = 1) {
   const {character, camera} = options(input);
   const characterTag = `@Image${giftCount + 2}`;
   const gifts = Array.from({length: giftCount}, (_, i) => `@Image${i + 2}`).join(", ");
-  const identity = character === "santa"
-    ? "Santa Claus in the same red suit, hat, glasses, white beard and boots, carrying his red sack."
-    : "Ded Moroz in the same embroidered long red coat, hat, white beard, boots and mittens, carrying his red sack and silver staff.";
-  const cameraInstruction = camera === "handheld"
-    ? "SECRET HANDHELD CAMERA: authentic handheld iPhone home footage from the viewpoint in @Image1. Gentle irregular wrist sway, small imperfect framing corrections, mostly holding still. As the character reaches the tree, the operator makes a brief natural pinch zoom from 1x to about 1.15x, holds, then gradually pinches back to 1x as he finishes. Show the entire zoom movement in real time, with every intermediate frame visible, no sudden crop or lens switch. Keep the tree, character and gifts visible together. The phone stays at the same physical spot throughout; no cut, abrupt reframing or automatic tracking."
-    : "STATIC CAMERA: locked-off wide shot from the exact position and framing of @Image1. The camera, focal length, crop and focus stay fixed throughout; background landmarks remain in the same screen positions.";
-  const delivery = giftCount === 1
-    ? "He visibly draws the gift @Image2 from the sack and lowers it directly onto the floor under the tree in one fluid motion, without stopping to display it."
-    : `He crouches and takes the ${giftCount} gifts (${gifts}) out of the sack one at a time in this order, placing each on the floor before reaching for the next. Stay in the same crouched position and work briskly; every gift remains visible and stationary once released.`;
-  const staff = character === "ded_moroz"
-    ? "He gently leans the staff beside the sack before handling the gifts, and retrieves both before leaving."
-    : "He sets his sack beside him and takes it back before leaving.";
-  return `15 seconds, one continuous shot, no cuts. Photorealistic quiet home recording with natural movement and real-time continuity.
+  const visitor = character === "santa" ? "Santa Claus" : "Ded Moroz";
+  const belongings = character === "santa" ? "red sack" : "red sack and silver staff";
+  const action = giftCount === 1
+    ? "He carefully takes the gift from @Image2 out of his sack and gently places it directly under the tree in one continuous natural movement."
+    : `He carefully takes the ${giftCount} gifts from ${gifts} out of his sack one at a time in this order, placing each directly under the tree before reaching for the next. He stays crouched beside the tree and works briskly in one continuous natural movement.`;
+  const approach = character === "santa"
+    ? "He quietly approaches the tree and sets his sack beside him."
+    : "He quietly approaches the tree and rests his staff beside him against a stable surface.";
+  const finish = character === "santa" ? "He retrieves his sack" : "He retrieves his staff and sack";
+  const remaining = giftCount === 1 ? "The gift remains motionless under the tree." : "All delivered gifts remain motionless under the tree.";
+  const references = `Preserve the exact character appearance from ${characterTag}, including the original clothing and accessories. The ${giftCount === 1 ? "gift reference is" : "gift references are"} ${gifts}; reproduce the actual packaging, shape, colors and logos, not their reference backgrounds.`;
 
-Open directly on @Image1: the actual empty room with its Christmas tree, furniture, existing gifts, lighting and original viewpoint. This is the location for the entire clip. ${characterTag} defines the one visiting character: ${identity} The gift reference${giftCount === 1 ? " is" : "s are"} ${gifts}; reproduce the actual packaging, shape, colors and logos, not the backgrounds of those photos.
+  if (camera === "handheld") return `15-second unbroken handheld iPhone home recording. One continuous shot, no cuts.
 
-${cameraInstruction}
+Open directly on @Image1. Preserve the original room, lighting, Christmas tree, furniture and foreground framing.
+A person secretly films from the original viewpoint, remaining hidden and standing in the same physical spot throughout the recording.
 
-A gentle local shimmer of golden particles gradually reveals the character and his belongings in a clear floor space near the tree, while the room remains visible. He quietly takes a few short steps toward the tree and settles beside it. ${staff} ${delivery} The delivery occupies most of the recording. His hands, feet, sack, gifts and staff continue moving from their previous positions, with no sudden pose changes, missing objects or skipped movement. Once all gifts are placed, he rises, gathers his belongings and slowly dissolves in a small localized shimmer. Hold the same room and the delivered gifts on the floor during the last moment; the gift does NOT disappear with him.
+CAMERA BEHAVIOR - SECRET HANDHELD CAMERA:
+Authentic handheld iPhone smartphone footage with subtle irregular wrist movements, small breathing-induced sway, slight accidental roll and natural settling pauses. The phone is held by a real person, not mounted on a tripod or gimbal.
+As ${visitor} appears, the operator makes a small instinctive framing correction and briefly holds still.
+While he removes the gift, the operator performs a short digital pinch zoom from 1x to approximately 1.15x, with a tiny natural overshoot and correction. Hold this framing while the gift is placed.
+As ${visitor} prepares to disappear, gently pinch back to 1x and hold the original wide composition.
+Each zoom is a separate manual gesture, with smooth visible intermediate frames. No continuous zooming. Keep the foreground doorway, room landmarks, tree and character visible throughout. The camera operator never walks forward or enters the room.
 
-Realistic soft room lighting and shadows, natural scale, stable product packaging and continuous floor contact. Keep one viewpoint and one uninterrupted action from the first to the last frame. No jump cuts, time skips, cutaways, insert shots, changes of angle, full-screen flashes or fades. Quiet room ambience, soft footsteps and fabric rustling; no speech or music. No added text or watermark.`;
+ACTION:
+${visitor} from ${characterTag} gradually materializes beside the Christmas tree in a subtle shimmer of golden particles, carrying his ${belongings}.
+He remains turned sideways toward the tree, completely unaware that anyone is watching. His attention stays on his sack, the gift and the floor.
+${approach} ${action}
+${finish}, then gradually disappears in golden particles while still facing the tree.
+The gift does NOT disappear with him. The camera returns to its original framing. ${remaining}
+
+${references}
+Natural smartphone exposure, realistic shadows, ordinary smartphone depth of field, quiet room ambience and soft footsteps.
+No eye contact, posing, gift presentation, walking camera, cinematic tracking, extreme shaking, sudden zooms, jump cuts, time skips, speech or music.`;
+
+  return `15 seconds, one continuous shot, no cuts. Photorealistic home recording.
+
+CAMERA LOCK - STATIC CAMERA:
+Open directly on @Image1. A fixed surveillance-style camera records the entire scene from the exact original viewpoint. Camera position, angle, focal length, framing and perspective remain unchanged throughout all 15 seconds.
+All stationary objects retain their original screen positions. No zoom, pan, tilt, camera shake or reframing.
+
+ACTION:
+${visitor} from ${characterTag} gradually materializes beside the Christmas tree in a subtle shimmer of golden particles, carrying his ${belongings}.
+Unaware that anyone is watching, ${approach.charAt(0).toLowerCase() + approach.slice(1)} ${action}
+His attention remains on the tree, sack and gift. He never looks toward the camera, poses or displays the gift.
+${finish}, then gradually disappears in golden particles. The gift does NOT disappear with him. ${remaining}
+Hold the original room composition until the recording ends.
+
+${references} Preserve the exact furniture, decorations, room geometry and existing lighting.
+Realistic human movement, natural shadows, soft footsteps, fabric rustling and quiet room ambience.
+No jump cuts, skipped actions, disappearing props, camera movement, eye contact, dialogue, music or watermarks.`;
 }
 
 function characterUrl(base, input) {

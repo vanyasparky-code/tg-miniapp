@@ -56,22 +56,30 @@ test("holiday payload locks room orientation, builtin identity and both camera m
       assert.ok(body.image_urls[2].endsWith(character+".webp"));
       assert.match(body.prompt, camera === "static" ? /STATIC CAMERA/ : /SECRET HANDHELD CAMERA/);
       assert.match(body.prompt, /gift does NOT disappear/);
+      assert.match(body.prompt, /one continuous shot, no cuts/i);
+      assert.match(body.prompt, /no eye contact|never looks toward the camera/i);
     }
   }
   for (const resolution of ["480p", "720p", "1080p"]) {
     const body = holiday.payload("https://redaktop.pro", ["room", "gift"], {camera:"handheld",room_dimensions:{width:1080,height:1920}}, resolution);
     assert.equal(body.resolution, "720p");
-    assert.match(body.prompt, /authentic handheld iPhone/);
+    assert.match(body.prompt, /authentic handheld iPhone/i);
     assert.match(body.prompt, /pinch zoom/);
+    assert.match(body.prompt, /1x to approximately 1\.15x/);
+    assert.match(body.prompt, /never walks forward or enters the room/);
+    assert.match(body.prompt, /small breathing-induced sway/);
   }
   assert.throws(() => holiday.payload("base", ["room"], {}, "1080p"));
   for (let count = 1; count <= 5; count++) {
     const photos = ["room", ...Array.from({length: count}, (_, i) => `gift${i+1}`)];
-    const body = holiday.payload("https://redaktop.pro", photos, {room_dimensions:{width:1080,height:1920}}, "1080p");
-    assert.deepEqual(body.image_urls.slice(0,-1), photos);
-    assert.match(body.prompt, new RegExp(`@Image${count+2} defines the one visiting character`));
-    assert.match(body.prompt, new RegExp(`@Image${count+1}`));
-    assert.match(body.prompt, /one continuous shot, no cuts/);
+    for (const [character,name] of [["ded_moroz","Ded Moroz"],["santa","Santa Claus"]]) for(const camera of ["static","handheld"]) {
+      const body = holiday.payload("https://redaktop.pro", photos, {character,camera,room_dimensions:{width:1080,height:1920}}, "1080p");
+      assert.deepEqual(body.image_urls.slice(0,-1), photos);
+      assert.match(body.prompt, new RegExp(`${name} from @Image${count+2}`));
+      assert.match(body.prompt, new RegExp(`@Image${count+1}`));
+      assert.match(body.prompt, /one continuous shot, no cuts/i);
+      if(character==="santa")assert.doesNotMatch(body.prompt,/staff/);
+    }
   }
   assert.throws(() => holiday.payload("base", Array(7).fill("photo"), {}, "1080p"));
 });
