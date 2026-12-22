@@ -5483,7 +5483,7 @@ async function getOwnedHistoryVideo(owner, kind, itemId) {
 }
 
 function publicRequestBaseUrl(req) {
-  return "https://tg-miniapp-production-2844.up.railway.app";
+  return "https://redaktop.pro";
 }
 
 async function streamHistoryVideo(req, res, downloadToken) {

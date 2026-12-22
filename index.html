@@ -170,7 +170,7 @@
   <script>
     const SUPABASE_URL="https://supabase-ru.redaktop.pro";
     const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk3MzM3NjA2LCJleHAiOjE5NTUwMTc2MDZ9.wDCFaWqfiIzSgSa2IZuRurr8HnGdIbzucfctVWuZf98";
-    const API_BASE_URL="https://tg-miniapp-production-2844.up.railway.app";
+    const API_BASE_URL=["redaktop.pro","www.redaktop.pro","tg-miniapp-liart.vercel.app"].includes(location.hostname)||location.hostname.endsWith(".vercel.app")?location.origin:"https://tg-miniapp-production-2844.up.railway.app";
     const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{flowType:"pkce"}});
     const telegramApp=window.Telegram?.WebApp;
     const tg=telegramApp?.initData ? telegramApp : null;

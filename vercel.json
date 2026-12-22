@@ -1,6 +1,9 @@
 {
   "buildCommand": "node build-public.cjs",
   "outputDirectory": "public-site",
+  "rewrites": [
+    {"source": "/api/:path*", "destination": "https://tg-miniapp-production-2844.up.railway.app/api/:path*"}
+  ],
   "headers": [
     {
       "source": "/(.*)",
