@@ -49,8 +49,9 @@ test("holiday payload locks room orientation, builtin identity and both camera m
       const body = holiday.payload("https://redaktop.pro", ["room", "gift"], {character,camera,room_dimensions:{width,height}}, "1080p");
       assert.equal(body.aspect_ratio, ratio);
       assert.equal(body.duration, 15);
-      assert.equal(body.resolution, "1080p");
-      assert.equal(holiday.MODEL, "alibaba/happy-wan/reference-to-video");
+      assert.equal(body.resolution, "720p");
+      assert.equal(holiday.MODEL, "meta/muse-video-2.0/reference-to-video");
+      assert.equal(body.generate_audio, undefined);
       assert.deepEqual(body.image_urls.slice(0,2), ["room", "gift"]);
       assert.ok(body.image_urls[2].endsWith(character+".webp"));
       assert.match(body.prompt, camera === "static" ? /STATIC CAMERA/ : /SECRET HANDHELD CAMERA/);
@@ -59,25 +60,26 @@ test("holiday payload locks room orientation, builtin identity and both camera m
   }
   for (const resolution of ["480p", "720p", "1080p"]) {
     const body = holiday.payload("https://redaktop.pro", ["room", "gift"], {camera:"handheld",room_dimensions:{width:1080,height:1920}}, resolution);
-    assert.equal(body.resolution, resolution);
-    assert.match(body.prompt, /AUTHENTIC IPHONE HOME VIDEO/);
-    assert.match(body.prompt, /No continuous slow zoom/);
+    assert.equal(body.resolution, "720p");
+    assert.match(body.prompt, /authentic handheld iPhone/);
+    assert.match(body.prompt, /pinch zoom/);
   }
   assert.throws(() => holiday.payload("base", ["room"], {}, "1080p"));
   for (let count = 1; count <= 5; count++) {
     const photos = ["room", ...Array.from({length: count}, (_, i) => `gift${i+1}`)];
     const body = holiday.payload("https://redaktop.pro", photos, {room_dimensions:{width:1080,height:1920}}, "1080p");
     assert.deepEqual(body.image_urls.slice(0,-1), photos);
-    assert.match(body.prompt, new RegExp(`Image ${count+2} is ONLY the visiting character`));
-    assert.match(body.prompt, new RegExp(`Gift ${count} = image ${count+1}`));
+    assert.match(body.prompt, new RegExp(`@Image${count+2} defines the one visiting character`));
+    assert.match(body.prompt, new RegExp(`@Image${count+1}`));
+    assert.match(body.prompt, /one continuous shot, no cuts/);
   }
   assert.throws(() => holiday.payload("base", Array(7).fill("photo"), {}, "1080p"));
 });
 
-test("holiday uses model pricing at every quality and resumes the saved provider job", async () => {
+test("holiday uses fixed pricing and resumes the saved provider job", async () => {
   const {context,database} = workerFixture();
-  for (const [resolution,tokens] of [["480p",64],["720p",114],["1080p",205]]) {
-    assert.equal(context.getTemplateTokenPrice({generation_mode:"happy_wan_gift_template",price_rub:999}, resolution), tokens);
+  for (const resolution of ["480p","720p","1080p"]) {
+    assert.equal(context.getTemplateTokenPrice({slug:"gift_under_tree",generation_mode:"happy_wan_gift_template",price_rub:999}, resolution), 114);
   }
   const updates=[];
   database.from=()=>({update: values=>({eq:async()=>{updates.push(values);return {}}})});
@@ -87,6 +89,44 @@ test("holiday uses model pricing at every quality and resumes the saved provider
   context.sendTelegramVideo=async()=>{};
   await context.processHolidayTemplateOrder({id:"test",provider_request_id:"saved",template_options:{room_dimensions:{width:1920,height:1080}}});
   assert.equal(updates.find(row=>row.status==="completed").video_url,"result");
+});
+
+test("custom top-up quantity is validated and priced without a package discount",()=>{
+  const {context}=workerFixture();
+  for(const quantity of [1,114,2000,5000]){
+    const p=context.resolveTokenPackage("custom",quantity);
+    assert.equal(p.tokens,quantity);
+    assert.equal(p.priceRub,quantity*2.5);
+  }
+  for(const quantity of [-1,0,1.5,5001,Infinity,"100",null,undefined])assert.throws(()=>context.resolveTokenPackage("custom",quantity));
+  assert.equal(context.resolveTokenPackage("tokens-2000",1).priceRub,4500);
+  assert.throws(()=>context.resolveTokenPackage("__proto__",100));
+});
+
+test("holiday catalog exposes only fixed 720p and 114 tokens even with stale database settings",async()=>{
+  const {context,database}=workerFixture();
+  const template={slug:"gift_under_tree",generation_mode:"happy_wan_gift_template",available_resolutions:["480p","1080p"],price_rub:1};
+  database.from=()=>({select(){return this},eq(){return this},order(){return this},then(resolve){resolve({data:[template]})}});
+  const catalog=await context.getPlatformCatalog(),row=catalog.templates[0];
+  assert.equal(row.video_model,"muse_reference");
+  assert.equal(row.resolution,"720p");
+  assert.deepEqual([...row.available_resolutions],["720p"]);
+  assert.deepEqual({...row.price_tokens_by_resolution},{"720p":114});
+  assert.equal(row.price_rub,256.5);
+  assert.equal(catalog.custom_token_package.price_per_token_rub,2.5);
+});
+
+test("custom checkout stores server-priced tokens before creating signed payment link",async()=>{
+  const {context,database}=workerFixture();
+  let row;
+  context.upsertPlatformUser=async()=>({id:"profile",telegram_user_id:"1"});
+  context.createRobokassaTokenPaymentUrl=payment=>({invId:"mock",paymentUrl:"https://example.invalid/checkout"});
+  database.from=()=>({insert(value){row=value;return this},select(){return this},single:async()=>({data:{id:"mock",...row}}),update:()=>({eq:async()=>({})})});
+  const result=await context.createTokenCheckout({},"custom",true,"ru",114);
+  assert.equal(row.amount_rub,285);assert.equal(row.tokens,114);assert.equal(result.amount_rub,285);
+  row=null;
+  await assert.rejects(context.createTokenCheckout({},"custom",true,"ru",-1));
+  assert.equal(row,null);
 });
 
 test("Wan Prime uses output duration and a higher rate only for video input",async()=>{

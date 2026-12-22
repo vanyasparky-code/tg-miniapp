@@ -64,6 +64,7 @@ const TOKEN_PACKAGES = {
 };
 const TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const TOKEN_VALUE_RUB = 2.5;
+const CUSTOM_TOKEN_PACKAGE = Object.freeze({min_tokens:1,max_tokens:5000,price_per_token_rub:TOKEN_VALUE_RUB});
 const MIN_EFFECTIVE_TOKEN_VALUE_RUB = TOKEN_VALUE_RUB * 0.9;
 const GENJUTSU_USD_RUB_RATE = 100;
 const WEB_SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
@@ -291,7 +292,7 @@ const SUPPORT_URL =
 const CHANNEL_URL = "https://t.me/neuro_video_repeat";
 const BOT_WELCOME_IMAGE_URL = `${MINI_APP_URL}/assets/redaktop-logo.png`;
 const BUILT_IN_TEMPLATE_ROWS = Object.freeze([
-  Object.freeze(holiday.row("https://redaktop.pro", 1)),
+  Object.freeze(holiday.row("https://redaktop.pro", Math.ceil(holiday.PRICE_TOKENS * MIN_EFFECTIVE_TOKEN_VALUE_RUB))),
   Object.freeze({
     slug: "rap_in_car",
     title: "Рэп в машине",
@@ -2958,7 +2959,7 @@ async function processHolidayTemplateOrder(order) {
   if (!requestId) {
     const photoUrls = await orderPhotoUrlsForProvider(order);
     const roomDimensions = order.template_options?.room_dimensions || await checkImage(photoUrls[0], GENJUTSU_MAX_IMAGE_BYTES, sharp);
-    const payload = holiday.payload("https://redaktop.pro", photoUrls, {...order.template_options, room_dimensions: roomDimensions}, order.selected_resolution || "480p");
+    const payload = holiday.payload("https://redaktop.pro", photoUrls, {...order.template_options, room_dimensions: roomDimensions});
     const request = await createGeneration(holiday.MODEL, payload);
     requestId = request.generationId;
     statusUrl = request.statusUrl;
@@ -4218,7 +4219,16 @@ function getPublicTokenPackages() {
   }));
 }
 
-async function createTokenCheckout(telegramUser, packageId, legalAccepted, language) {
+function resolveTokenPackage(packageId, quantity) {
+  if(packageId === "custom") {
+    if(!Number.isSafeInteger(quantity)||quantity<CUSTOM_TOKEN_PACKAGE.min_tokens||quantity>CUSTOM_TOKEN_PACKAGE.max_tokens)throw createHttpError("Выберите от 1 до 5000 токенов",400);
+    return {id:"custom",tokens:quantity,priceRub:quantity*TOKEN_VALUE_RUB};
+  }
+  if(typeof packageId!=="string"||!Object.hasOwn(TOKEN_PACKAGES,packageId))throw createHttpError("Unknown token package",400);
+  return TOKEN_PACKAGES[packageId];
+}
+
+async function createTokenCheckout(telegramUser, packageId, legalAccepted, language, quantity) {
   if (legalAccepted !== true) {
     throw createHttpError(
       "Подтвердите согласие с политикой конфиденциальности и публичной офертой",
@@ -4226,11 +4236,7 @@ async function createTokenCheckout(telegramUser, packageId, legalAccepted, langu
     );
   }
 
-  const tokenPackage = typeof packageId==="string" && Object.hasOwn(TOKEN_PACKAGES,packageId) && TOKEN_PACKAGES[packageId];
-
-  if (!tokenPackage) {
-    throw createHttpError(`Unknown token package: ${packageId}`, 400);
-  }
+  const tokenPackage = resolveTokenPackage(packageId, quantity);
 
   const user = await upsertPlatformUser(telegramUser);
   const { data: payment, error: paymentError } = await supabase
@@ -4718,9 +4724,9 @@ async function getPlatformCatalog() {
       template.generation_mode === "seedance_2_5_edit_template" ||
       template.generation_mode === "happy_wan_gift_template"
     ) {
-      publicTemplate.resolution = "480p";
+      publicTemplate.resolution = template.slug === holiday.SLUG ? holiday.RESOLUTION : "480p";
       publicTemplate.price_tokens_by_resolution = Object.fromEntries(
-        (template.available_resolutions || ["480p", "720p", "1080p"]).map(
+        (template.slug === holiday.SLUG ? [holiday.RESOLUTION] : template.available_resolutions || ["480p", "720p", "1080p"]).map(
           (resolution) => [
             resolution,
             getTemplateTokenPrice(template, resolution),
@@ -4728,7 +4734,7 @@ async function getPlatformCatalog() {
         )
       );
       publicTemplate.price_rub_by_resolution = Object.fromEntries(Object.entries(publicTemplate.price_tokens_by_resolution).map(([resolution, tokens]) => [resolution, Number((tokens * MIN_EFFECTIVE_TOKEN_VALUE_RUB).toFixed(2))]));
-      publicTemplate.price_rub = publicTemplate.price_rub_by_resolution["480p"];
+      publicTemplate.price_rub = publicTemplate.price_rub_by_resolution[publicTemplate.resolution];
     }
 
     if (template.slug === "rap_in_studio") {
@@ -4737,7 +4743,7 @@ async function getPlatformCatalog() {
 
     if (template.slug === holiday.SLUG) {
       publicTemplate.category = "new_year";
-      const currentHoliday = holiday.row("https://redaktop.pro", 1);
+      const currentHoliday = holiday.row("https://redaktop.pro", Math.ceil(holiday.PRICE_TOKENS * MIN_EFFECTIVE_TOKEN_VALUE_RUB));
       Object.assign(publicTemplate, {preview_video_url: currentHoliday.preview_video_url, video_model: currentHoliday.video_model, resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions});
     }
 
@@ -4747,6 +4753,7 @@ async function getPlatformCatalog() {
   return {
     templates: publicTemplates,
     token_packages: getPublicTokenPackages(),
+    custom_token_package: CUSTOM_TOKEN_PACKAGE,
   };
 }
 
@@ -4770,6 +4777,7 @@ function getTemplateTokenPrice(
   resolution = "480p",
   templateOptions = {}
 ) {
+  if (template?.slug === holiday.SLUG) return holiday.PRICE_TOKENS;
   if (template?.generation_mode === "happy_wan_gift_template") {
     return wanPricing({workflow:"reference_to_video",maxVideos:10},0,15,resolution).priceTokens;
   }
@@ -4894,10 +4902,10 @@ async function createPaidPlatformOrder(
     );
   }
 
-  const availableResolutions = template.slug === holiday.SLUG ? ["480p", "720p", "1080p"] : Array.isArray(template.available_resolutions)
+  const availableResolutions = template.slug === holiday.SLUG ? [holiday.RESOLUTION] : Array.isArray(template.available_resolutions)
     ? template.available_resolutions.map(String)
     : [String(template.resolution || "480p")];
-  const selectedResolution = String(
+  const selectedResolution = template.slug === holiday.SLUG ? holiday.RESOLUTION : String(
     requestedResolution || "480p"
   ).trim();
 
@@ -5745,7 +5753,8 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
           await writeIdentity(req, body),
           body.package_id,
           body.legal_accepted,
-          body.language
+          body.language,
+          body.tokens
         )
       );
       return true;
@@ -5844,10 +5853,10 @@ async function ensureBuiltInTemplates() {
     throw new Error(`Built-in template sync failed: ${error.message}`);
   }
 
-  const currentHoliday = holiday.row("https://redaktop.pro", 1);
+  const currentHoliday = holiday.row("https://redaktop.pro", Math.ceil(holiday.PRICE_TOKENS * MIN_EFFECTIVE_TOKEN_VALUE_RUB));
   const {error: holidayError} = await supabase.from("templates").update({
     video_model: currentHoliday.video_model, video_prompt: currentHoliday.video_prompt,
-    resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions,
+    resolution: currentHoliday.resolution, available_resolutions: currentHoliday.available_resolutions, price_rub: currentHoliday.price_rub,
   }).eq("slug", holiday.SLUG);
   if (holidayError) throw new Error(`Holiday template sync failed: ${holidayError.message}`);
   const {data: pricedTemplates,error: pricingError} = await supabase.from("templates").select("*").eq("is_active",true).in("generation_mode",["genjutsu_motion_template","seedance_2_5_edit_template","happy_wan_gift_template"]);

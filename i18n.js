@@ -1,6 +1,9 @@
 (function () {
   const entries = `
 Новый год|Merry christmas|Merry christmas
+Своё количество токенов|Custom token amount|Cantidad personalizada de tokens
+Без скидки|No discount|Sin descuento
+Купить токены|Buy tokens|Comprar tokens
 Подарок под ёлку|A Gift Under the Tree|Un regalo bajo el árbol
 Выберите персонажа|Choose your character|Elige tu personaje
 Славянский Дед Мороз|Slavic Ded Moroz|Ded Moroz eslavo

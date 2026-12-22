@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 test('template options remain hidden when catalog selects a template in custom mode', () => {
   const source = fs.readFileSync(require('node:path').join(__dirname, '../index.html'), 'utf8');
-  const fields = Object.fromEntries(['studioVariantField', 'templateOptionsField', 'popstarOptionsField', 'holidayOptionsField'].map(id => [id, {}]));
+  const fields = Object.fromEntries(['studioVariantField', 'templateOptionsField', 'popstarOptionsField', 'holidayOptionsField', 'templateResolutionField'].map(id => [id, {}]));
   const state = {mode: 'custom', template: null};
   const context = vm.createContext({state, document: {getElementById: id => fields[id]}, hasRapperOutfitOption: () => ['rap_in_car', 'rap_in_studio'].includes(state.template?.slug)});
   vm.runInContext(source.slice(source.indexOf('function syncTemplateOptions()'), source.indexOf('function selectTemplate(')), context);
@@ -14,7 +14,7 @@ test('template options remain hidden when catalog selects a template in custom m
     for (const mode of ['custom', 'template', 'custom']) {
       state.mode = mode;
       vm.runInContext('syncTemplateOptions()', context);
-      for (const [id, field] of Object.entries(fields)) assert.equal(field.hidden, mode === 'custom' || !visible.includes(id), `${slug}: ${mode}: ${id}`);
+      for (const [id, field] of Object.entries(fields)) assert.equal(field.hidden, mode === 'custom' || (id==='templateResolutionField'?slug==='gift_under_tree':!visible.includes(id)), `${slug}: ${mode}: ${id}`);
     }
   }
 });
