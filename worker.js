@@ -5938,7 +5938,7 @@ async function startWorker() {
       if (!data?.length) return;
       // lookupPaidTokenPayment only permits pending records. The copied status
       // is exclusively for this read-only diagnostic; the DB is not modified.
-      const proof = await lookupPaidTokenPayment({...data[0],status:"pending"},config);
+      const proof = await lookupPaidTokenPayment({...data[0],status:"pending"},config,fetch,details=>console.log("Robokassa status verification amounts:",details));
       console.log("Robokassa status verification probe:",proof?"confirmed":"not confirmed");
     } catch (e) {
       console.error("Robokassa status verification probe failed:",e.message?.startsWith("Robokassa status")||e.message?.startsWith("Invalid Robokassa")?e.message:"network or database error");

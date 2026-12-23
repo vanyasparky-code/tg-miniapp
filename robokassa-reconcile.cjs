@@ -20,7 +20,7 @@ function textField(xml, name) {
   if (!value || /[<>&]/.test(value)) throw Error("Invalid Robokassa response field");
   return value;
 }
-function verifyStatusResponse(xml, payment) {
+function verifyStatusResponse(xml, payment, onDiagnostic) {
   if (typeof xml !== "string" || xml.length > 64_000 || /<!DOCTYPE|<!ENTITY/i.test(xml))
     throw Error("Invalid Robokassa response");
   const clean = xml.trim().replace(/^<\?xml[^?]*\?>\s*/, "");
@@ -35,6 +35,16 @@ function verifyStatusResponse(xml, payment) {
   const info = section(root,"Info");
   const amount = textField(info,"OutSum");
   const currency = textField(info,"OutCurrLabel");
+  if (onDiagnostic) {
+    // Whitelist only numeric amounts and short currency identifiers, never
+    // account numbers, operation keys, user fields, or raw provider XML.
+    const safeText = (tag, pattern) => {
+      try { const v=textField(info,tag); return pattern.test(v) ? v : "unexpected"; } catch { return "missing"; }
+    };
+    onDiagnostic({expected:Number(payment.amount_rub),outSum:safeText("OutSum",/^\d+(?:\.\d+)?$/),
+      outCurrency:safeText("OutCurrLabel",/^[A-Za-z0-9_]{1,24}$/),
+      incSum:safeText("IncSum",/^\d+(?:\.\d+)?$/),incCurrency:safeText("IncCurrLabel",/^[A-Za-z0-9_]{1,24}$/)});
+  }
   if (!/^(RUR|RUB)$/i.test(currency) || !exactAmount(amount, payment.amount_rub))
     throw Error("Robokassa status amount/currency mismatch");
   const fields = section(root,"UserFields");
@@ -50,7 +60,7 @@ function verifyStatusResponse(xml, payment) {
     InvId:String(payment.robokassa_inv_id), Shp_paymentId:String(payment.id), Shp_paymentType:"tokens"};
 }
 
-async function lookupPaidTokenPayment(payment, config, fetchImpl = fetch) {
+async function lookupPaidTokenPayment(payment, config, fetchImpl = fetch, onDiagnostic) {
   if (config.isTest || payment.status !== "pending") return null;
   const invId = String(payment.robokassa_inv_id || "");
   if (!/^\d{1,20}$/.test(invId)) throw Error("Invalid Robokassa invoice id");
@@ -69,7 +79,7 @@ async function lookupPaidTokenPayment(payment, config, fetchImpl = fetch) {
     if (size > 64_000) throw Error("Robokassa response too large");
     chunks.push(Buffer.from(chunk));
   }
-  return verifyStatusResponse(Buffer.concat(chunks).toString("utf8"),payment);
+  return verifyStatusResponse(Buffer.concat(chunks).toString("utf8"),payment,onDiagnostic);
 }
 
 function createTokenPaymentReconciler({listPending,lookup,complete,isTest,log=()=>{},now=Date.now}) {
