@@ -1,7 +1,8 @@
 const invalid = () => Object.assign(new Error("Invalid request"), {statusCode:400});
-function checkBody(body) {
+function checkBody(body, {allowTokenQuantity = false} = {}) {
   if (!body || typeof body !== "object" || Array.isArray(body)) throw invalid();
   for (const key of Object.keys(body)) {
+    if (allowTokenQuantity && body.package_id === "custom" && key === "tokens") continue;
     if (/^(quantity|qty|count|amount|amount_rub|price|price_rub|price_tokens|tokens|balance_tokens|discount|coupon|promo_?code|role|admin|is_admin|paid|app_user_id|auth_user_id|telegram_user_id|user_id)$/i.test(key)) throw invalid();
   }
   return body;

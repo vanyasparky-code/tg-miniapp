@@ -7,6 +7,13 @@ test("server-owned fields and unsupported discount codes are refused",()=>{
     assert.throws(()=>checkBody({[key]:-1}));
   assert.equal(checkBody({package_id:"tokens-100"}).package_id,"tokens-100");
 });
+test("only custom checkout can opt in to a user-selected token quantity",()=>{
+  assert.equal(checkBody({package_id:"custom",tokens:1},{allowTokenQuantity:true}).tokens,1);
+  assert.throws(()=>checkBody({package_id:"custom",tokens:1}));
+  assert.throws(()=>checkBody({package_id:"tokens-100",tokens:1},{allowTokenQuantity:true}));
+  for(const key of ["amount_rub","price","discount","user_id","paid","Tokens"])
+    assert.throws(()=>checkBody({package_id:"custom",tokens:1,[key]:1},{allowTokenQuantity:true}));
+});
 test("payment requires exact amount, currency and an unpaid order",()=>{
   assert.ok(exactAmount("525.000000",525));
   for(const value of ["524.99","525.01","0","-525","525e0"])assert.ok(!exactAmount(value,525));

@@ -4666,18 +4666,20 @@ function sendJsonResponse(res, statusCode, body) {
   res.end(JSON.stringify(body));
 }
 
-async function readJsonRequest(req) {
+async function readJsonRequest(req, options) {
   const body = await readRequestBody(req);
 
   if (!body) {
     return {};
   }
 
+  let parsed;
   try {
-    return checkBody(JSON.parse(body));
+    parsed = JSON.parse(body);
   } catch (error) {
     throw createHttpError("Invalid JSON body", 400);
   }
+  return checkBody(parsed, options);
 }
 
 function sanitizeTemplateForCatalog(template) {
@@ -5756,7 +5758,7 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
       requestUrl.pathname === "/api/token-checkout" &&
       req.method === "POST"
     ) {
-      const body = await readJsonRequest(req);
+      const body = await readJsonRequest(req, {allowTokenQuantity:true});
       sendJsonResponse(
         res,
         200,

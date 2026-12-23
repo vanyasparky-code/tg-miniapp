@@ -157,6 +157,52 @@ test("custom checkout stores server-priced tokens before creating signed payment
   assert.equal(row,null);
 });
 
+test("custom checkout HTTP body reaches server pricing without allowing price overrides",async()=>{
+  const {context,database}=workerFixture(undefined,{ROBOKASSA_MERCHANT_LOGIN:"demo",ROBOKASSA_PASSWORD1:"test-one",ROBOKASSA_PASSWORD2:"test-two",ROBOKASSA_TEST:"1"});
+  const {EventEmitter}=require("node:events");
+  let row;
+  context.writeIdentity=async()=>({authUserId:"auth-a"});
+  context.upsertPlatformUser=async()=>({id:"profile",telegram_user_id:null});
+  database.from=()=>({insert(value){row=value;return this},select(){return this},single:async()=>({data:{id:"mock",...row}}),update:()=>({eq:async()=>({})})});
+  async function request(body,pathname="/api/token-checkout"){
+    const req=new EventEmitter();req.method="POST";req.headers={"content-type":"application/json"};
+    let response;
+    const res={setHeader(){},end(text){response=JSON.parse(text)}};
+    row=null;
+    const pending=context.handlePlatformApiRequest(req,res,new URL("https://redaktop.pro"+pathname));
+    req.emit("data",typeof body==="string"?body:JSON.stringify(body));req.emit("end");
+    await pending;
+    return {status:res.statusCode,body:response};
+  }
+  const base={init_data:"",package_id:"custom",legal_accepted:true,language:"ru"};
+  for(const tokens of [1,114,100000]){
+    const result=await request({...base,tokens});
+    assert.equal(result.status,200);
+    assert.equal(row.tokens,tokens);assert.equal(row.amount_rub,tokens*2.5);
+    const q=new URL(result.body.payment_url).searchParams;
+    assert.equal(q.get("IsTest"),"1");
+    assert.equal(JSON.parse(decodeURIComponent(q.get("Receipt"))).items[0].sum,tokens*2.5);
+  }
+  for(const tokens of [0,-1,1.5,"1",100001]){
+    assert.equal((await request({...base,tokens})).status,400);assert.equal(row,null);
+  }
+  for(const extra of [{amount_rub:0.01},{price_rub:0.01},{user_id:"other"},{paid:true}]){
+    assert.equal((await request({...base,tokens:1,...extra})).status,400);assert.equal(row,null);
+  }
+  assert.equal((await request({package_id:"tokens-100",legal_accepted:true})).status,200);
+  assert.equal(row.tokens,100);assert.equal(row.amount_rub,250);
+  assert.equal((await request({...base,tokens:1},"/api/orders")).status,400);
+  assert.equal((await request("{")).body.error,"Invalid JSON body");
+  assert.equal((await request({...base,tokens:1,paid:true})).body.error,"Invalid request");
+});
+
+test("top-up modal has no card explanation and uses token declension",()=>{
+  const html=fs.readFileSync(path.join(root,"index.html"),"utf8");
+  const modal=html.slice(html.indexOf("function packageModal("),html.indexOf("async function loadAccount("));
+  assert.doesNotMatch(modal,/payment-card-info|Российские и иностранные карты|Доступность иностранной карты/);
+  assert.match(modal,/title:formatTokens\(p.tokens\)/);
+});
+
 test("Wan Prime uses output duration and a higher rate only for video input",async()=>{
   const {context,database}=workerFixture();
   let draft;

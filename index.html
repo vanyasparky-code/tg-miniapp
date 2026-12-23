@@ -663,10 +663,9 @@
     function packageModal(tokens,custom=false){
       const p=custom&&customTokenPolicy&&Number.isSafeInteger(tokens)&&tokens>=customTokenPolicy.min_tokens&&tokens<=customTokenPolicy.max_tokens?{id:"custom",tokens,price:tokens*customTokenPolicy.price_per_token_rub}:custom?null:PACKAGES.find(x=>x.tokens===Number(tokens));
       if(!p)return;
-      openModal({eyebrow:"Пополнение",title:`${p.tokens} токенов`,body:`
+      openModal({eyebrow:"Пополнение",title:formatTokens(p.tokens),body:`
         <p>К оплате <strong style="color:#fff" data-payment-amount="${p.price}"></strong></p>
         <p id="paymentCharge" hidden><span>Счёт в Robokassa</span> <strong data-payment-amount="${p.price}" data-payment-charge></strong></p>
-        <div class="payment-card-info"><i data-lucide="credit-card" aria-hidden="true"></i><div><strong>Российские и иностранные карты</strong><p>Доступность иностранной карты и итоговую сумму в её валюте определяет Robokassa при оплате.</p></div></div>
         <label class="legal-consent"><input id="legalConsent" type="checkbox"/><span>Я согласен с <a href="${location.origin}/policy.html" target="_blank" rel="noopener noreferrer">политикой конфиденциальности</a> и <a href="${location.origin}/offer.html" target="_blank" rel="noopener noreferrer">публичной офертой</a>.</span></label>`,
         actions:`<button class="button primary full" type="button" id="payPackage" disabled><span id="payPackageLabel">Оплатить</span><span id="payPackageAmount" data-payment-amount="${p.price}" data-payment-charge></span></button><button class="button secondary full" type="button" id="cancelPackage">Вернуться</button>`});
       const consent=document.getElementById("legalConsent"),payButton=document.getElementById("payPackage");
