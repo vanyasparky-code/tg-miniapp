@@ -148,7 +148,7 @@
         <button class="button secondary" id="websiteSignOut" type="button" style="margin-top:14px" hidden><i data-lucide="log-out"></i>Выйти</button>
       </section>
 
-      <section class="view" data-view="wallet"><div class="page-head"><div><div class="eyebrow">Пополнение</div><h1>Пакеты токенов</h1><p>Чем больше пакет, тем ниже стоимость токена.</p></div><button class="button secondary" type="button" data-route="profile"><i data-lucide="arrow-left"></i>Назад</button></div><p class="wallet-currency-note" id="walletCurrencyNote" role="status" hidden></p><div class="package-grid" id="packageGrid"></div><form class="custom-token-form tool-panel" id="customTokenForm" hidden><label class="field"><span class="field-label">Своё количество токенов</span><input class="input" type="number" id="customTokenQuantity" inputmode="numeric" step="1" required></label><div class="custom-token-total"><span>Без скидки</span><strong id="customTokenPrice" data-payment-amount="0"></strong></div><button class="button primary" id="customTokenBuy" type="submit">Купить токены</button></form></section>
+      <section class="view" data-view="wallet"><div class="page-head"><div><div class="eyebrow">Пополнение</div><h1>Пакеты токенов</h1><p>Чем больше пакет, тем ниже стоимость токена.</p></div><button class="button secondary" type="button" data-route="profile"><i data-lucide="arrow-left"></i>Назад</button></div><p class="wallet-currency-note" id="walletCurrencyNote" role="status" hidden></p><div class="package-grid" id="packageGrid"></div><form class="custom-token-form tool-panel" id="customTokenForm" hidden><label class="field"><span class="field-label">Своё количество токенов</span><input class="input" type="number" id="customTokenQuantity" inputmode="numeric" step="1" required aria-describedby="customTokenMinimumHint"><small id="customTokenMinimumHint" class="wallet-currency-note" style="margin:5px 0 0" role="status"></small></label><div class="custom-token-total"><span>Без скидки</span><strong id="customTokenPrice" data-payment-amount="0" data-payment-rounded></strong></div><button class="button primary" id="customTokenBuy" type="submit">Купить токены</button></form></section>
     </main>
 
     <nav class="mobile-nav"><button class="active" type="button" data-route="home"><i data-lucide="house"></i><span>Главная</span></button><button type="button" data-route="templates"><i data-lucide="layout-grid"></i><span>Шаблоны</span></button><button type="button" data-route="create" data-create-mode="custom"><i data-lucide="square-plus"></i><span>Создать</span></button><button type="button" data-route="history"><i data-lucide="history"></i><span>История</span></button><button type="button" data-route="profile"><i data-lucide="user-round"></i><span>Профиль</span></button></nav>
@@ -506,22 +506,46 @@
     const paymentLocales={en:{locale:"en-US",currency:"USD"},es:{locale:"es-ES",currency:"EUR"},ru:{locale:"ru-RU",currency:"RUB"}};
     let paymentRates=null, paymentRatesRequest=null, paymentRatesExpires=0, paymentRatesFailed=false;
 
-    function formatPaymentAmount(rubles){
+    function formatPaymentAmount(rubles, rounded=false){
       const {locale,currency}=paymentLocales[RedaktopI18n.language];
       const foreign=currency!=="RUB",rate=foreign?paymentRates?.[currency]:1;
       if(foreign&&(!Number.isFinite(rate)||rate<=0))return "—";
       const format=new Intl.NumberFormat(locale,{
         style:"currency",currency,
-        minimumFractionDigits:foreign?2:0,maximumFractionDigits:2,
+        minimumFractionDigits:foreign&&!rounded?2:0,maximumFractionDigits:foreign&&rounded?0:2,
       });
       return foreign?`≈ ${format.format(rubles/rate)}`:format.format(rubles);
     }
 
+    // Robokassa's published foreign Visa/Mastercard minimum is EUR 1.
+    // Use the higher of EUR 1 and USD 1, rounded up to a five-token step
+    // to leave a small margin for conversion-rate variation.
+    function customTokenMinimum(policy,language,rates){
+      if(!policy)return null;
+      if(language==="ru")return policy.min_tokens;
+      if(![rates?.USD,rates?.EUR].every(rate=>Number.isFinite(rate)&&rate>0))return null;
+      const minimum=Math.max(policy.min_tokens,Math.ceil(Math.max(rates.USD,rates.EUR)/policy.price_per_token_rub/5)*5);
+      return minimum<=policy.max_tokens?minimum:null;
+    }
+    function refreshCustomTokenFields(){
+      if(!customTokenPolicy)return;
+      const quantity=document.getElementById("customTokenQuantity"),price=document.getElementById("customTokenPrice"),buy=document.getElementById("customTokenBuy"),hint=document.getElementById("customTokenMinimumHint");
+      const minimum=customTokenMinimum(customTokenPolicy,RedaktopI18n.language,paymentRates);
+      quantity.min=minimum??customTokenPolicy.min_tokens;
+      quantity.max=customTokenPolicy.max_tokens;
+      hint.textContent=minimum===null?(paymentRatesFailed?"Минимум временно недоступен. Попробуйте позже.":"Рассчитываем минимальное пополнение…"):`Минимум: ${formatTokens(minimum)}`;
+      const tokens=quantity.valueAsNumber, valid=minimum!==null&&Number.isSafeInteger(tokens)&&tokens>=minimum&&tokens<=customTokenPolicy.max_tokens;
+      buy.disabled=!valid;
+      if(valid)price.dataset.paymentAmount=tokens*customTokenPolicy.price_per_token_rub;
+      else{delete price.dataset.paymentAmount;price.textContent="—";}
+    }
+
     function refreshPaymentPrices(){
+      refreshCustomTokenFields();
       const currency=paymentLocales[RedaktopI18n.language].currency;
       const hasEstimate=Boolean(paymentRates?.[currency]);
       document.querySelectorAll("[data-payment-amount]").forEach(el=>{
-        const text=formatPaymentAmount(Number(el.dataset.paymentAmount));
+        const text=formatPaymentAmount(Number(el.dataset.paymentAmount),el.hasAttribute("data-payment-rounded"));
         el.textContent=el.id==="payPackageAmount"&&text==="—"?"":text;
       });
       document.querySelectorAll("#packageGrid .package-price s").forEach(base=>{
@@ -562,19 +586,21 @@
     }
 
     function renderPackages(){
-      document.getElementById("packageGrid").innerHTML=PACKAGES.map(p=>`<button class="package-card ${p.featured?"featured":""}" type="button" data-package="${p.tokens}"><span class="package-top"><span><strong>${p.tokens}</strong> токенов</span>${p.discount?`<span class="discount">−${p.discount}%</span>`:""}</span><span class="package-price">${p.discount?`<s data-payment-amount="${p.basePrice}"></s>`:""}<b data-payment-amount="${p.price}"></b></span>${p.featured?`<span class="package-note">Лучшее предложение</span>`:""}</button>`).join("");
+      document.getElementById("packageGrid").innerHTML=PACKAGES.map(p=>`<button class="package-card ${p.featured?"featured":""}" type="button" data-package="${p.tokens}"><span class="package-top"><span><strong>${p.tokens}</strong> токенов</span>${p.discount?`<span class="discount">−${p.discount}%</span>`:""}</span><span class="package-price">${p.discount?`<s data-payment-amount="${p.basePrice}" data-payment-rounded></s>`:""}<b data-payment-amount="${p.price}" data-payment-rounded></b></span>${p.featured?`<span class="package-note">Лучшее предложение</span>`:""}</button>`).join("");
       refreshPaymentPrices();
     }
     function configureCustomTokens(policy){
       const form=document.getElementById("customTokenForm"),quantity=document.getElementById("customTokenQuantity"),price=document.getElementById("customTokenPrice"),buy=document.getElementById("customTokenBuy");
       if(!Number.isSafeInteger(policy?.min_tokens)||!Number.isSafeInteger(policy?.max_tokens)||!Number.isFinite(policy?.price_per_token_rub)||policy.price_per_token_rub<=0)return;
       customTokenPolicy=policy;
-      form.hidden=false;quantity.min=policy.min_tokens;quantity.max=policy.max_tokens;quantity.value=100;
-      const selected=()=>quantity.validity.valid&&Number.isSafeInteger(quantity.valueAsNumber)?quantity.valueAsNumber:null;
-      const update=()=>{const tokens=selected();buy.disabled=tokens===null;price.dataset.paymentAmount=tokens===null?0:tokens*policy.price_per_token_rub;refreshPaymentPrices();if(tokens===null)price.textContent="—"};
-      quantity.oninput=update;
-      form.onsubmit=e=>{e.preventDefault();const tokens=selected();if(tokens!==null)packageModal(tokens,true)};
-      update();
+      form.hidden=false;quantity.value=Math.max(policy.min_tokens,Math.min(100,policy.max_tokens));
+      quantity.oninput=refreshPaymentPrices;
+      form.onsubmit=e=>{
+        e.preventDefault();
+        const tokens=quantity.valueAsNumber,min=customTokenMinimum(policy,RedaktopI18n.language,paymentRates);
+        if(min!==null&&Number.isSafeInteger(tokens)&&tokens>=min&&tokens<=policy.max_tokens)packageModal(tokens,true);
+      };
+      refreshPaymentPrices();
     }
     let modalReturnFocus=null;
     function openModal({eyebrow="Redaktop ai",title,body,actions=""}){if(!document.getElementById("modalBackdrop").classList.contains("open"))modalReturnFocus=document.activeElement;document.getElementById("modalEyebrow").textContent=eyebrow;document.getElementById("modalTitle").textContent=title;document.getElementById("modalBody").innerHTML=body;document.getElementById("modalActions").innerHTML=actions;document.getElementById("modalBackdrop").classList.add("open");document.getElementById("closeModal").focus({preventScroll:true});icons()}function closeModal(){document.querySelectorAll("#modalBody video").forEach(video=>video.pause());document.getElementById("modalBackdrop").classList.remove("open");if(modalReturnFocus?.isConnected)modalReturnFocus.focus({preventScroll:true})}
@@ -650,6 +676,10 @@
     function insufficientBalanceModal(required){if(!PACKAGES.length){toast("Пакеты временно недоступны");return}const deficit=Math.max(1,Number(required||0)-state.balance),suggested=PACKAGES.find(p=>p.tokens>=deficit)||PACKAGES[PACKAGES.length-1];openModal({eyebrow:"Недостаточно токенов",title:"Пополните баланс",body:`<p>Для этой генерации нужно <strong style="color:#fff">${formatTokens(required)}</strong>. Сейчас на балансе ${formatTokens(state.balance)}.</p>`,actions:`<button class="button primary full" type="button" id="quickTopUp"><i data-lucide="wallet-cards"></i>Пополнить на ${formatTokens(suggested.tokens)}</button><button class="button secondary full" type="button" id="allPackages">Все пакеты</button>`});document.getElementById("quickTopUp").onclick=()=>packageModal(suggested.tokens);document.getElementById("allPackages").onclick=()=>{closeModal();navigate("wallet")}}
     function photoGuideModal(){openModal({eyebrow:"Памятка",title:"Как получить идеальное видео",body:`<p><strong>Наилучший результат даёт фото в ракурсе 3/4:</strong> лицо слегка повернуто к камере, при этом хорошо видны оба глаза и черты лица.</p><div class="guide-columns"><div class="guide-column"><div class="guide-label good"><i data-lucide="circle-check"></i>Лучше</div><div class="guide-photos"><div class="guide-photo"><img src="assets/guide-good-three-quarter.png" alt="Пример портрета в ракурсе три четверти"/></div><div class="guide-photo"><img src="${FALLBACK[3]}" alt="Один человек в кадре"/></div></div></div><div class="guide-column bad"><div class="guide-label bad"><i data-lucide="circle-x"></i>Хуже</div><div class="guide-photos"><div class="guide-photo"><img src="assets/guide-bad-hair.png" alt="Волосы закрывают лицо"/></div><div class="guide-photo"><img src="assets/guide-bad-distant.png" alt="Человек снят слишком далеко"/></div></div></div></div><ul class="guide-tips"><li><i data-lucide="scan-face"></i><span>Поверните лицо примерно на 30–45°, не скрывая второй глаз.</span></li><li><i data-lucide="focus"></i><span>Выбирайте чёткое фото без сильного сжатия.</span></li><li><i data-lucide="sun-medium"></i><span>Лучше дневной или мягкий свет без резких теней.</span></li><li><i data-lucide="user-round"></i><span>Один человек в кадре, без масок и тяжёлых фильтров.</span></li></ul>`,actions:`<button class="button primary full" type="button" id="guideOk">Понятно</button>`});document.getElementById("guideOk").onclick=closeModal}
     async function startTokenCheckout(p){
+      if(p.id==="custom"){
+        const min=customTokenMinimum(customTokenPolicy,RedaktopI18n.language,paymentRates);
+        if(min===null||p.tokens<min){closeModal();navigate("wallet");refreshPaymentPrices();return;}
+      }
       if(!await ensureAuthenticated())return;
       const consent=document.getElementById("legalConsent");
       if(!consent?.checked){toast("Подтвердите согласие с документами");return}
@@ -665,7 +695,8 @@
       }
     }
     function packageModal(tokens,custom=false){
-      const p=custom&&customTokenPolicy&&Number.isSafeInteger(tokens)&&tokens>=customTokenPolicy.min_tokens&&tokens<=customTokenPolicy.max_tokens?{id:"custom",tokens,price:tokens*customTokenPolicy.price_per_token_rub}:custom?null:PACKAGES.find(x=>x.tokens===Number(tokens));
+      const min=customTokenMinimum(customTokenPolicy,RedaktopI18n.language,paymentRates);
+      const p=custom&&customTokenPolicy&&min!==null&&Number.isSafeInteger(tokens)&&tokens>=min&&tokens<=customTokenPolicy.max_tokens?{id:"custom",tokens,price:tokens*customTokenPolicy.price_per_token_rub}:custom?null:PACKAGES.find(x=>x.tokens===Number(tokens));
       if(!p)return;
       openModal({eyebrow:"Пополнение",title:formatTokens(p.tokens),body:`
         <p>К оплате <strong style="color:#fff" data-payment-amount="${p.price}"></strong></p>

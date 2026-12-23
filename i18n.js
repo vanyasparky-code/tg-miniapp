@@ -2,6 +2,8 @@
   const entries = `
 Новый год|Merry christmas|Merry christmas
 Своё количество токенов|Custom token amount|Cantidad personalizada de tokens
+Рассчитываем минимальное пополнение…|Calculating minimum top-up…|Calculando recarga mínima…
+Минимум временно недоступен. Попробуйте позже.|Minimum temporarily unavailable. Please try again later.|El mínimo no está disponible temporalmente. Inténtalo más tarde.
 Без скидки|No discount|Sin descuento
 Купить токены|Buy tokens|Comprar tokens
 Подарок под ёлку|A Gift Under the Tree|Un regalo bajo el árbol
@@ -334,6 +336,7 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
     [/^Заказ создан\. Списано (.+)$/, amount => `Order created. Charged ${translate(amount)}.`, amount => `Pedido creado. Se descontaron ${translate(amount)}.`],
     [/^Пополнить на (.+)$/, amount => `Buy ${translate(amount)}`, amount => `Comprar ${translate(amount)}`],
     [/^Оплатить (.+)$/, amount => `Pay ${amount}`, amount => `Pagar ${amount}`],
+    [/^Минимум: (\d+) токен(?:а|ов)?$/, n => `Minimum: ${n} ${n === "1" ? "token" : "tokens"}`, n => `Mínimo: ${n} ${n === "1" ? "token" : "tokens"}`],
     [/^(\d+) (токен(?:а|ов)?)$/, n => `${n} ${n === "1" ? "token" : "tokens"}`, n => `${n} ${n === "1" ? "token" : "tokens"}`],
   ];
 
