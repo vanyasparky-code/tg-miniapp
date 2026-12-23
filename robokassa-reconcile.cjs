@@ -16,7 +16,11 @@ function section(xml, tag, optional = false) {
   return matches[0][1].trim();
 }
 function textField(xml, name) {
-  const value = section(xml, name);
+  let value = section(xml, name);
+  // OpStateExt wraps custom field names/values in CDATA, even when they
+  // are plain ASCII. Unwrap exactly one CDATA node; reject nested markup.
+  const cdata = value.match(/^<!\[CDATA\[([^]*?)\]\]>$/);
+  if (cdata) value = cdata[1].trim();
   if (!value || /[<>&]/.test(value)) throw Error("Invalid Robokassa response field");
   return value;
 }
@@ -57,7 +61,7 @@ function verifyStatusResponse(xml, payment, onDiagnostic) {
   for (const match of fields.matchAll(/<Field(?:\s[^>]*)?>([\s\S]*?)<\/Field>/g)) {
     let name;
     try { name = textField(match[1],"Name").toLowerCase().replace(/^shp_/,""); }
-    catch { fieldNames.push("empty-or-unknown"); continue; }
+    catch { const raw=section(match[1],"Name",true); fieldNames.push(raw===null?"name-missing":raw.startsWith("<![CDATA[")?"name-cdata-invalid":raw.includes("&")?"name-entity":"name-invalid"); continue; }
     if (/^[a-z0-9_]{1,32}$/.test(name)) fieldNames.push(name);
     // Providers may also return empty service fields unrelated to the
     // checkout. They must not be interpreted as payment proof.
