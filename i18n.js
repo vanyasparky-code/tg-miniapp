@@ -277,6 +277,8 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
 Создаём ссылку...|Preparing payment link…|Preparando enlace de pago…
 Не удалось открыть оплату|Could not open checkout|No se pudo abrir la página de pago
 К оплате|Total due|Total a pagar
+Российские и иностранные карты|Russian and international cards|Tarjetas rusas e internacionales
+Доступность иностранной карты и итоговую сумму в её валюте определяет Robokassa при оплате.|Robokassa determines international card availability and the final amount in the card currency at checkout.|Robokassa determina la disponibilidad de tarjetas internacionales y el importe final en su moneda al pagar.
 Оплатить|Pay|Pagar
 Счёт в Robokassa|Robokassa invoice:|Importe en Robokassa:
 Цены ориентировочные. Счёт в Robokassa выставляется в рублях.|Estimated prices. Robokassa invoices are in Russian rubles.|Precios orientativos. Robokassa emite el cobro en rublos rusos.
