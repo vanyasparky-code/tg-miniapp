@@ -111,6 +111,25 @@ test("custom top-up quantity is validated and priced without a package discount"
   assert.throws(()=>context.resolveTokenPackage("__proto__",100));
 });
 
+test("Robokassa signs a single full-payment service receipt for every checkout",()=>{
+  const {context}=workerFixture(undefined,{ROBOKASSA_MERCHANT_LOGIN:"demo",ROBOKASSA_PASSWORD1:"test-one",ROBOKASSA_PASSWORD2:"test-two",ROBOKASSA_TEST:"1"});
+  const crypto=require("node:crypto");
+  for(const [tokens,amount] of [[1,2.5],[500,1200],[100000,250000]]){
+    const checkout=context.createRobokassaTokenPaymentUrl({id:"test-id",tokens,amount_rub:amount,robokassa_inv_id:"123"},"ru");
+    const q=new URL(checkout.paymentUrl).searchParams;
+    const receipt=q.get("Receipt"),parsed=JSON.parse(decodeURIComponent(receipt));
+    assert.equal(parsed.sno,"usn_income");
+    assert.equal(parsed.items.length,1);
+    assert.deepEqual(parsed.items[0],{name:`Пакет доступа к сервису REDAKTOP - ${tokens} токенов`,quantity:1,sum:amount,payment_method:"full_payment",payment_object:"service",tax:"none"});
+    assert.equal(q.get("SignatureValue"),crypto.createHash("md5").update(`demo:${amount.toFixed(2)}:123:${receipt}:test-one:Shp_paymentId=test-id:Shp_paymentType=tokens`).digest("hex"));
+    assert.equal(q.get("IsTest"),"1");
+    assert.equal(q.has("IncCurrLabel"),false);
+  }
+  const q=new URL(context.createRobokassaPaymentUrl({id:"legacy-id",price_rub:299,robokassa_inv_id:"124"})).searchParams;
+  assert.equal(JSON.parse(decodeURIComponent(q.get("Receipt"))).items[0].sum,299);
+  assert.equal(q.get("SignatureValue"),crypto.createHash("md5").update(`demo:299.00:124:${q.get("Receipt")}:test-one:Shp_orderId=legacy-id`).digest("hex"));
+});
+
 test("holiday catalog exposes only fixed 720p and 114 tokens even with stale database settings",async()=>{
   const {context,database}=workerFixture();
   const template={slug:"gift_under_tree",generation_mode:"happy_wan_gift_template",available_resolutions:["480p","1080p"],price_rub:1};

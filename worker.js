@@ -1774,16 +1774,23 @@ function getShpSignatureTail(params) {
     .join(":");
 }
 
+function encodeRobokassaReceipt(name, outSum) {
+  return encodeURIComponent(JSON.stringify({sno:"usn_income",items:[{
+    name,quantity:1,sum:Number(outSum),payment_method:"full_payment",payment_object:"service",tax:"none"
+  }]}));
+}
+
 function createRobokassaPaymentUrl(order) {
   const { merchantLogin, password1, hashAlgorithm, isTest } =
     getRobokassaConfig();
   const outSum = formatRobokassaOutSum(order.price_rub);
+  const receipt = encodeRobokassaReceipt("Услуга генерации видео REDAKTOP", outSum);
   const invId = String(order.robokassa_inv_id || crypto.randomInt(100000000,1000000000));
   const shpParams = {
     Shp_orderId: String(order.id),
   };
   const shpTail = getShpSignatureTail(shpParams);
-  const signatureBase = `${merchantLogin}:${outSum}:${invId}:${password1}:${shpTail}`;
+  const signatureBase = `${merchantLogin}:${outSum}:${invId}:${receipt}:${password1}:${shpTail}`;
   const signature = robokassaHashHex(signatureBase, hashAlgorithm);
   const paymentUrl = new URL("https://auth.robokassa.ru/Merchant/Index.aspx");
 
@@ -1792,6 +1799,7 @@ function createRobokassaPaymentUrl(order) {
   paymentUrl.searchParams.set("InvId", invId);
   paymentUrl.searchParams.set("Description", `Оплата заказа ${order.id}`);
   paymentUrl.searchParams.set("SignatureValue", signature);
+  paymentUrl.searchParams.set("Receipt",receipt);
   paymentUrl.searchParams.set("Culture", "ru");
 
   for (const [key, value] of Object.entries(shpParams)) {
@@ -1817,13 +1825,15 @@ function createRobokassaTokenPaymentUrl(payment, language) {
   const { merchantLogin, password1, hashAlgorithm, isTest } =
     getRobokassaConfig();
   const outSum = formatRobokassaOutSum(payment.amount_rub);
+  if(!Number.isSafeInteger(payment.tokens)||payment.tokens<=0)throw Error("Invalid token receipt quantity");
+  const receipt = encodeRobokassaReceipt(`Пакет доступа к сервису REDAKTOP - ${payment.tokens} токенов`,outSum);
   const invId = payment.robokassa_inv_id || createRobokassaInvoiceId(payment.id);
   const shpParams = {
     Shp_paymentId: String(payment.id),
     Shp_paymentType: "tokens",
   };
   const shpTail = getShpSignatureTail(shpParams);
-  const signatureBase = `${merchantLogin}:${outSum}:${invId}:${password1}:${shpTail}`;
+  const signatureBase = `${merchantLogin}:${outSum}:${invId}:${receipt}:${password1}:${shpTail}`;
   const signature = robokassaHashHex(signatureBase, hashAlgorithm);
   const paymentUrl = new URL("https://auth.robokassa.ru/Merchant/Index.aspx");
 
@@ -1835,6 +1845,7 @@ function createRobokassaTokenPaymentUrl(payment, language) {
     `Redaktop ai: ${payment.tokens} ${culture === "en" ? "tokens" : "токенов"}`
   );
   paymentUrl.searchParams.set("SignatureValue", signature);
+  paymentUrl.searchParams.set("Receipt",receipt);
   paymentUrl.searchParams.set("Culture", culture);
 
   for (const [key, value] of Object.entries(shpParams)) {
