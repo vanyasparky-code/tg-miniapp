@@ -53,13 +53,21 @@ function verifyStatusResponse(xml, payment, onDiagnostic) {
   if ((pluralFields === null) === (singularFields === null)) throw Error("Invalid Robokassa user fields");
   const fields = pluralFields ?? singularFields;
   const custom = Object.create(null);
-  for (const match of fields.matchAll(/<Field>([\s\S]*?)<\/Field>/g)) {
-    const name = textField(match[1],"Name").toLowerCase().replace(/^shp_/,"");
+  const fieldNames = [];
+  for (const match of fields.matchAll(/<Field(?:\s[^>]*)?>([\s\S]*?)<\/Field>/g)) {
+    let name;
+    try { name = textField(match[1],"Name").toLowerCase().replace(/^shp_/,""); }
+    catch { fieldNames.push("empty-or-unknown"); continue; }
+    if (/^[a-z0-9_]{1,32}$/.test(name)) fieldNames.push(name);
+    // Providers may also return empty service fields unrelated to the
+    // checkout. They must not be interpreted as payment proof.
+    if (name !== "paymentid" && name !== "paymenttype") continue;
     if (Object.hasOwn(custom,name)) throw Error("Duplicate Robokassa user field");
-    custom[name] = textField(match[1],"Value");
+    try { custom[name] = textField(match[1],"Value"); }
+    catch { custom[name] = null; }
   }
   if (custom.paymentid !== String(payment.id) || custom.paymenttype !== "tokens") {
-    if (onDiagnostic) onDiagnostic({userFieldNames:Object.keys(custom).filter(k=>/^[a-z0-9_]{1,32}$/.test(k)),paymentIdMatches:custom.paymentid===String(payment.id),paymentTypeMatches:custom.paymenttype==="tokens"});
+    if (onDiagnostic) onDiagnostic({userFieldNames:fieldNames,paymentIdMatches:custom.paymentid===String(payment.id),paymentTypeMatches:custom.paymenttype==="tokens"});
     throw Error("Robokassa status payment id/type mismatch");
   }
   return {source:"robokassa_opstateext", state_code:100, OutSum:amount,

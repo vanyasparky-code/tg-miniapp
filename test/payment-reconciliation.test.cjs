@@ -15,6 +15,7 @@ test("completed exact invoice, amount and id are accepted; sensitive data is dis
   assert.deepEqual(verifyStatusResponse(xml().replaceAll("Shp_",""),payment),result);
   assert.deepEqual(verifyStatusResponse(xml("100","25.000000","BNR"),payment),result);
   assert.deepEqual(verifyStatusResponse(xml().replaceAll("UserFields","UserField"),payment),result);
+  assert.deepEqual(verifyStatusResponse(xml().replace("</UserFields>","<Field><Name>optional</Name><Value></Value></Field></UserFields>"),payment),result);
 });
 test("no unpaid/held/in progress/refunded/cancelled or not found payment can credit",()=>{
   for(const s of ["5","10","20","50","60","80"])assert.equal(verifyStatusResponse(xml(s),payment),null);
