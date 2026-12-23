@@ -35,7 +35,7 @@ function verifyStatusResponse(xml, payment, onDiagnostic) {
   const info = section(root,"Info");
   const amount = textField(info,"OutSum");
   const currency = textField(info,"OutCurrLabel");
-  if (onDiagnostic) {
+  if (onDiagnostic && (!/^(RUR|RUB|BNR)$/i.test(currency) || !exactAmount(amount, payment.amount_rub))) {
     // Whitelist only numeric amounts and short currency identifiers, never
     // account numbers, operation keys, user fields, or raw provider XML.
     const safeText = (tag, pattern) => {
@@ -45,17 +45,23 @@ function verifyStatusResponse(xml, payment, onDiagnostic) {
       outCurrency:safeText("OutCurrLabel",/^[A-Za-z0-9_]{1,24}$/),
       incSum:safeText("IncSum",/^\d+(?:\.\d+)?$/),incCurrency:safeText("IncCurrLabel",/^[A-Za-z0-9_]{1,24}$/)});
   }
-  if (!/^(RUR|RUB)$/i.test(currency) || !exactAmount(amount, payment.amount_rub))
+  // BNR is Robokassa's observed settlement label for this merchant's RUB invoice.
+  if (!/^(RUR|RUB|BNR)$/i.test(currency) || !exactAmount(amount, payment.amount_rub))
     throw Error("Robokassa status amount/currency mismatch");
-  const fields = section(root,"UserFields");
+  const pluralFields = section(root,"UserFields",true);
+  const singularFields = section(root,"UserField",true);
+  if ((pluralFields === null) === (singularFields === null)) throw Error("Invalid Robokassa user fields");
+  const fields = pluralFields ?? singularFields;
   const custom = Object.create(null);
   for (const match of fields.matchAll(/<Field>([\s\S]*?)<\/Field>/g)) {
     const name = textField(match[1],"Name").toLowerCase().replace(/^shp_/,"");
     if (Object.hasOwn(custom,name)) throw Error("Duplicate Robokassa user field");
     custom[name] = textField(match[1],"Value");
   }
-  if (custom.paymentid !== String(payment.id) || custom.paymenttype !== "tokens")
+  if (custom.paymentid !== String(payment.id) || custom.paymenttype !== "tokens") {
+    if (onDiagnostic) onDiagnostic({userFieldNames:Object.keys(custom).filter(k=>/^[a-z0-9_]{1,32}$/.test(k)),paymentIdMatches:custom.paymentid===String(payment.id),paymentTypeMatches:custom.paymenttype==="tokens"});
     throw Error("Robokassa status payment id/type mismatch");
+  }
   return {source:"robokassa_opstateext", state_code:100, OutSum:amount,
     InvId:String(payment.robokassa_inv_id), Shp_paymentId:String(payment.id), Shp_paymentType:"tokens"};
 }

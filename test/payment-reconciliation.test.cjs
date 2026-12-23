@@ -13,6 +13,8 @@ test("completed exact invoice, amount and id are accepted; sensitive data is dis
   assert.deepEqual(result,{source:"robokassa_opstateext",state_code:100,OutSum:"25.000000",InvId:payment.robokassa_inv_id,Shp_paymentId:payment.id,Shp_paymentType:"tokens"});
   assert.ok(!JSON.stringify(result).includes("private"));
   assert.deepEqual(verifyStatusResponse(xml().replaceAll("Shp_",""),payment),result);
+  assert.deepEqual(verifyStatusResponse(xml("100","25.000000","BNR"),payment),result);
+  assert.deepEqual(verifyStatusResponse(xml().replaceAll("UserFields","UserField"),payment),result);
 });
 test("no unpaid/held/in progress/refunded/cancelled or not found payment can credit",()=>{
   for(const s of ["5","10","20","50","60","80"])assert.equal(verifyStatusResponse(xml(s),payment),null);
