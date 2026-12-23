@@ -12,6 +12,7 @@ const sharp = require("sharp");
 const holiday = require("./holiday-template.cjs");
 const { retailQuote } = require("./deploy/firstvds/admin/pricing.cjs");
 const { checkBody, starsMatch, exactAmount, checkImage } = require("./guards.cjs");
+const { lookupPaidTokenPayment, createTokenPaymentReconciler } = require("./robokassa-reconcile.cjs");
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
@@ -4454,12 +4455,18 @@ async function handleRobokassaTokenResult(params, outSum, invId) {
 
   assertRobokassaTokenAmount(outSum, payment);
 
+  return completeVerifiedRobokassaTokenPayment(payment, invId, getRobokassaProviderPayload(params));
+}
+
+// Only call after either a valid signed ResultURL or a verified OpStateExt
+// response for this exact payment. The existing RPC is atomic/idempotent.
+async function completeVerifiedRobokassaTokenPayment(payment, invId, providerPayload) {
   const { data: completionRows, error: completionError } = await supabase.rpc(
     "complete_token_payment",
     {
       p_payment_id: payment.id,
       p_inv_id: String(invId),
-      p_provider_payload: getRobokassaProviderPayload(params),
+      p_provider_payload: providerPayload,
     }
   );
 
@@ -5896,6 +5903,47 @@ async function startWorker() {
   }
 
   startHttpServer();
+
+  // Recover successfully paid token purchases when Robokassa cannot reach ResultURL.
+  const reconcileTokenPayments = createTokenPaymentReconciler({
+    listPending: async (from, to, cutoff, eligibleBefore) => {
+      const {data, error} = await supabase.from("token_payments")
+        .select("id,user_id,telegram_user_id,status,tokens,amount_rub,robokassa_inv_id,created_at")
+        .eq("status", "pending").not("robokassa_inv_id", "is", null)
+        .gte("created_at", cutoff).lte("created_at", eligibleBefore)
+        .order("created_at", {ascending:true}).order("id", {ascending:true}).range(from, to);
+      if (error) throw Error("Pending token payment query failed");
+      return data || [];
+    },
+    lookup: payment => lookupPaidTokenPayment(payment, getRobokassaConfig()),
+    complete: (payment, payload) => completeVerifiedRobokassaTokenPayment(payment, payment.robokassa_inv_id, payload),
+    isTest: () => getRobokassaConfig().isTest,
+    log: (event, details) => console.log(event, details),
+  });
+  setInterval(reconcileTokenPayments, 30_000).unref();
+  void reconcileTokenPayments();
+
+  // Verify outbound provider connectivity against the last real settled invoice
+  // (read-only; never call the completion RPC from this probe).
+  void (async () => {
+    try {
+      const config = getRobokassaConfig();
+      if (config.isTest) return;
+      const {data, error} = await supabase.from("token_payments")
+        .select("id,status,amount_rub,robokassa_inv_id")
+        .eq("status","paid").not("robokassa_inv_id","is",null)
+        .gte("paid_at",new Date(Date.now()-7*86400000).toISOString())
+        .order("paid_at",{ascending:false}).limit(1);
+      if (error) throw Error("database lookup failed");
+      if (!data?.length) return;
+      // lookupPaidTokenPayment only permits pending records. The copied status
+      // is exclusively for this read-only diagnostic; the DB is not modified.
+      const proof = await lookupPaidTokenPayment({...data[0],status:"pending"},config);
+      console.log("Robokassa status verification probe:",proof?"confirmed":"not confirmed");
+    } catch (e) {
+      console.error("Robokassa status verification probe failed:",e.message?.startsWith("Robokassa status")||e.message?.startsWith("Invalid Robokassa")?e.message:"network or database error");
+    }
+  })();
 
   await ensureBuiltInTemplates().catch((error) => {
     console.error(error.message);

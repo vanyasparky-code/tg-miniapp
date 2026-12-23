@@ -12,3 +12,5 @@ worker.js
 guards.cjs
 api/enhance-photo.js
 node_modules/
+
+robokassa-reconcile.cjs
