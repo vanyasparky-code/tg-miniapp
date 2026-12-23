@@ -511,9 +511,9 @@
       const rate=!charge && paymentRates?.[currency];
       const format=new Intl.NumberFormat(locale,{
         style:"currency",currency:rate?currency:"RUB",
-        minimumFractionDigits:0,maximumFractionDigits:rate?0:2,
+        minimumFractionDigits:rate?2:0,maximumFractionDigits:2,
       });
-      return rate?`≈ ${format.format(Math.ceil(rubles/rate))}`:format.format(rubles);
+      return rate?`≈ ${format.format(rubles/rate)}`:format.format(rubles);
     }
 
     function refreshPaymentPrices(){
