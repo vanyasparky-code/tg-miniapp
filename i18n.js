@@ -278,9 +278,9 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
 Не удалось открыть оплату|Could not open checkout|No se pudo abrir la página de pago
 К оплате|Total due|Total a pagar
 Оплатить|Pay|Pagar
-Счёт в Robokassa|Robokassa invoice:|Importe en Robokassa:
-Цены ориентировочные. Счёт в Robokassa выставляется в рублях.|Estimated prices. Robokassa invoices are in Russian rubles.|Precios orientativos. Robokassa emite el cobro en rublos rusos.
-Курс недоступен. Цены показаны в рублях.|Exchange rates are unavailable. Prices are shown in rubles.|Tipo de cambio no disponible. Los precios se muestran en rublos.
+Цены ориентировочные. Итоговая сумма и валюта подтверждаются на платёжной странице.|Estimated prices. Final amount and currency are confirmed at checkout.|Precios orientativos. El importe y la moneda finales se confirman al pagar.
+Курс сейчас недоступен. Итоговая сумма и валюта будут показаны перед оплатой.|Exchange rate unavailable. Your final amount and currency will be shown before payment.|Tipo de cambio no disponible. El importe y la moneda finales se mostrarán antes del pago.
+Рассчитываем стоимость. Итоговая сумма и валюта будут показаны перед оплатой.|Calculating price. Your final amount and currency will be shown before payment.|Calculando el precio. El importe y la moneda finales se mostrarán antes del pago.
 . После оплаты через Robokassa токены автоматически поступят на баланс.|. Tokens are credited after payment through Robokassa.|. Los tokens se añadirán al saldo tras el pago con Robokassa.
 Я согласен с|I accept the|Acepto la
 политикой конфиденциальности|privacy policy|política de privacidad

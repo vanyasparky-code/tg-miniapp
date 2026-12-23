@@ -506,32 +506,36 @@
     const paymentLocales={en:{locale:"en-US",currency:"USD"},es:{locale:"es-ES",currency:"EUR"},ru:{locale:"ru-RU",currency:"RUB"}};
     let paymentRates=null, paymentRatesRequest=null, paymentRatesExpires=0, paymentRatesFailed=false;
 
-    function formatPaymentAmount(rubles, charge=false){
+    function formatPaymentAmount(rubles){
       const {locale,currency}=paymentLocales[RedaktopI18n.language];
-      const rate=!charge && paymentRates?.[currency];
+      const foreign=currency!=="RUB",rate=foreign?paymentRates?.[currency]:1;
+      if(foreign&&(!Number.isFinite(rate)||rate<=0))return "—";
       const format=new Intl.NumberFormat(locale,{
-        style:"currency",currency:rate?currency:"RUB",
-        minimumFractionDigits:rate?2:0,maximumFractionDigits:2,
+        style:"currency",currency,
+        minimumFractionDigits:foreign?2:0,maximumFractionDigits:2,
       });
-      return rate?`≈ ${format.format(rubles/rate)}`:format.format(rubles);
+      return foreign?`≈ ${format.format(rubles/rate)}`:format.format(rubles);
     }
 
     function refreshPaymentPrices(){
       const currency=paymentLocales[RedaktopI18n.language].currency;
       const hasEstimate=Boolean(paymentRates?.[currency]);
       document.querySelectorAll("[data-payment-amount]").forEach(el=>{
-        el.textContent=formatPaymentAmount(Number(el.dataset.paymentAmount),el.hasAttribute("data-payment-charge"));
+        const text=formatPaymentAmount(Number(el.dataset.paymentAmount));
+        el.textContent=el.id==="payPackageAmount"&&text==="—"?"":text;
       });
       document.querySelectorAll("#packageGrid .package-price s").forEach(base=>{
         base.hidden=hasEstimate&&base.textContent===base.nextElementSibling.textContent;
       });
       const note=document.getElementById("walletCurrencyNote");
-      note.hidden=currency==="RUB"||(!hasEstimate&&!paymentRatesFailed);
-      note.textContent=hasEstimate
-        ?"Цены ориентировочные. Счёт в Robokassa выставляется в рублях."
-        :"Курс недоступен. Цены показаны в рублях.";
+      note.hidden=currency==="RUB";
+      const paymentNote=hasEstimate
+        ?"Цены ориентировочные. Итоговая сумма и валюта подтверждаются на платёжной странице."
+        :paymentRatesFailed?"Курс сейчас недоступен. Итоговая сумма и валюта будут показаны перед оплатой."
+        :"Рассчитываем стоимость. Итоговая сумма и валюта будут показаны перед оплатой.";
+      if(!note.hidden)note.textContent=paymentNote;
       const charge=document.getElementById("paymentCharge");
-      if(charge)charge.hidden=!hasEstimate;
+      if(charge){charge.hidden=currency==="RUB";if(!charge.hidden)charge.textContent=paymentNote;}
     }
 
     async function loadPaymentRates(){
@@ -665,9 +669,9 @@
       if(!p)return;
       openModal({eyebrow:"Пополнение",title:formatTokens(p.tokens),body:`
         <p>К оплате <strong style="color:#fff" data-payment-amount="${p.price}"></strong></p>
-        <p id="paymentCharge" hidden><span>Счёт в Robokassa</span> <strong data-payment-amount="${p.price}" data-payment-charge></strong></p>
+        <p id="paymentCharge" class="wallet-currency-note" hidden></p>
         <label class="legal-consent"><input id="legalConsent" type="checkbox"/><span>Я согласен с <a href="${location.origin}/policy.html" target="_blank" rel="noopener noreferrer">политикой конфиденциальности</a> и <a href="${location.origin}/offer.html" target="_blank" rel="noopener noreferrer">публичной офертой</a>.</span></label>`,
-        actions:`<button class="button primary full" type="button" id="payPackage" disabled><span id="payPackageLabel">Оплатить</span><span id="payPackageAmount" data-payment-amount="${p.price}" data-payment-charge></span></button><button class="button secondary full" type="button" id="cancelPackage">Вернуться</button>`});
+        actions:`<button class="button primary full" type="button" id="payPackage" disabled><span id="payPackageLabel">Оплатить</span><span id="payPackageAmount" data-payment-amount="${p.price}"></span></button><button class="button secondary full" type="button" id="cancelPackage">Вернуться</button>`});
       const consent=document.getElementById("legalConsent"),payButton=document.getElementById("payPackage");
       consent.onchange=()=>{payButton.disabled=!consent.checked};
       payButton.onclick=()=>startTokenCheckout(p);
