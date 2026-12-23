@@ -101,12 +101,12 @@ test("holiday uses fixed pricing and resumes the saved provider job", async () =
 
 test("custom top-up quantity is validated and priced without a package discount",()=>{
   const {context}=workerFixture();
-  for(const quantity of [1,114,2000,5000]){
+  for(const quantity of [1,114,2000,5000,5001,100000]){
     const p=context.resolveTokenPackage("custom",quantity);
     assert.equal(p.tokens,quantity);
     assert.equal(p.priceRub,quantity*2.5);
   }
-  for(const quantity of [-1,0,1.5,5001,Infinity,"100",null,undefined])assert.throws(()=>context.resolveTokenPackage("custom",quantity));
+  for(const quantity of [-1,0,1.5,100001,Infinity,"100",null,undefined])assert.throws(()=>context.resolveTokenPackage("custom",quantity));
   assert.equal(context.resolveTokenPackage("tokens-2000",1).priceRub,4500);
   assert.throws(()=>context.resolveTokenPackage("__proto__",100));
 });
@@ -122,6 +122,7 @@ test("holiday catalog exposes only fixed 720p and 114 tokens even with stale dat
   assert.deepEqual({...row.price_tokens_by_resolution},{"720p":114});
   assert.equal(row.price_rub,256.5);
   assert.equal(catalog.custom_token_package.price_per_token_rub,2.5);
+  assert.equal(catalog.custom_token_package.max_tokens,100000);
 });
 
 test("custom checkout stores server-priced tokens before creating signed payment link",async()=>{

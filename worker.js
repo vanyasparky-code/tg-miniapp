@@ -64,7 +64,7 @@ const TOKEN_PACKAGES = {
 };
 const TELEGRAM_INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
 const TOKEN_VALUE_RUB = 2.5;
-const CUSTOM_TOKEN_PACKAGE = Object.freeze({min_tokens:1,max_tokens:5000,price_per_token_rub:TOKEN_VALUE_RUB});
+const CUSTOM_TOKEN_PACKAGE = Object.freeze({min_tokens:1,max_tokens:100000,price_per_token_rub:TOKEN_VALUE_RUB});
 const MIN_EFFECTIVE_TOKEN_VALUE_RUB = TOKEN_VALUE_RUB * 0.9;
 const GENJUTSU_USD_RUB_RATE = 100;
 const WEB_SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
@@ -4221,7 +4221,7 @@ function getPublicTokenPackages() {
 
 function resolveTokenPackage(packageId, quantity) {
   if(packageId === "custom") {
-    if(!Number.isSafeInteger(quantity)||quantity<CUSTOM_TOKEN_PACKAGE.min_tokens||quantity>CUSTOM_TOKEN_PACKAGE.max_tokens)throw createHttpError("Выберите от 1 до 5000 токенов",400);
+    if(!Number.isSafeInteger(quantity)||quantity<CUSTOM_TOKEN_PACKAGE.min_tokens||quantity>CUSTOM_TOKEN_PACKAGE.max_tokens)throw createHttpError(`Выберите от ${CUSTOM_TOKEN_PACKAGE.min_tokens} до ${CUSTOM_TOKEN_PACKAGE.max_tokens} токенов`,400);
     return {id:"custom",tokens:quantity,priceRub:quantity*TOKEN_VALUE_RUB};
   }
   if(typeof packageId!=="string"||!Object.hasOwn(TOKEN_PACKAGES,packageId))throw createHttpError("Unknown token package",400);
