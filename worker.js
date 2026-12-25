@@ -1821,7 +1821,9 @@ function createRobokassaPaymentUrl(order) {
   return paymentUrl.toString();
 }
 
-function createRobokassaTokenPaymentUrl(payment, language) {
+const WEB_PAYMENT_RETURN_URL = "https://redaktop.pro/api/payment-return";
+const WEB_STORE_URL = "https://redaktop.pro/";
+function createRobokassaTokenPaymentUrl(payment, language, webCheckout = false) {
   const culture = language === "en" || language === "es" ? "en" : "ru";
   const { merchantLogin, password1, hashAlgorithm, isTest } =
     getRobokassaConfig();
@@ -1834,7 +1836,13 @@ function createRobokassaTokenPaymentUrl(payment, language) {
     Shp_paymentType: "tokens",
   };
   const shpTail = getShpSignatureTail(shpParams);
-  const signatureBase = `${merchantLogin}:${outSum}:${invId}:${receipt}:${password1}:${shpTail}`;
+  // Robokassa ReturnURL: encoded SuccessUrl2, method, encoded FailUrl2, method
+  // follow Receipt and precede Password #1 and sorted Shp_* parameters.
+  // https://docs.robokassa.ru/ru/notifications-and-redirects
+  const redirectSignature = webCheckout === true
+    ? `:${encodeURIComponent(WEB_PAYMENT_RETURN_URL)}:POST:${encodeURIComponent(WEB_PAYMENT_RETURN_URL)}:POST`
+    : "";
+  const signatureBase = `${merchantLogin}:${outSum}:${invId}:${receipt}${redirectSignature}:${password1}:${shpTail}`;
   const signature = robokassaHashHex(signatureBase, hashAlgorithm);
   const paymentUrl = new URL("https://auth.robokassa.ru/Merchant/Index.aspx");
 
@@ -1848,6 +1856,14 @@ function createRobokassaTokenPaymentUrl(payment, language) {
   paymentUrl.searchParams.set("SignatureValue", signature);
   paymentUrl.searchParams.set("Receipt",receipt);
   paymentUrl.searchParams.set("Culture", culture);
+  if (webCheckout === true) {
+    // URLSearchParams performs the outer URL encoding once. The signature above
+    // uses the URL-encoded values, as shown in the official ReturnURL example.
+    paymentUrl.searchParams.set("SuccessUrl2", WEB_PAYMENT_RETURN_URL);
+    paymentUrl.searchParams.set("SuccessUrl2Method", "POST");
+    paymentUrl.searchParams.set("FailUrl2", WEB_PAYMENT_RETURN_URL);
+    paymentUrl.searchParams.set("FailUrl2Method", "POST");
+  }
 
   for (const [key, value] of Object.entries(shpParams)) {
     paymentUrl.searchParams.set(key, value);
@@ -4242,7 +4258,7 @@ function resolveTokenPackage(packageId, quantity) {
   return TOKEN_PACKAGES[packageId];
 }
 
-async function createTokenCheckout(telegramUser, packageId, legalAccepted, language, quantity) {
+async function createTokenCheckout(telegramUser, packageId, legalAccepted, language, quantity, webCheckout = false) {
   if (legalAccepted !== true) {
     throw createHttpError(
       "Подтвердите согласие с политикой конфиденциальности и публичной офертой",
@@ -4274,7 +4290,7 @@ async function createTokenCheckout(telegramUser, packageId, legalAccepted, langu
     );
   }
 
-  const checkout = createRobokassaTokenPaymentUrl(payment, language);
+  const checkout = createRobokassaTokenPaymentUrl(payment, language, webCheckout);
   const { error: updateError } = await supabase
     .from("token_payments")
     .update({
@@ -5797,7 +5813,10 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
           body.package_id,
           body.legal_accepted,
           body.language,
-          body.tokens
+          body.tokens,
+          // writeIdentity has authenticated init_data (Mini App), or a
+          // browser bearer session (including Telegram website sign-in).
+          !body.init_data
         )
       );
       return true;
@@ -5837,6 +5856,25 @@ async function handleHttpRequest(req, res) {
 
   if (catalogPreview && (req.method !== "GET" || !["/health", "/api/catalog"].includes(requestUrl.pathname))) {
     sendHttpResponse(res, 403, "Read-only preview");
+    return;
+  }
+
+  // This is a browser navigation, not a payment notification. Even a forged
+  // webhook-shaped request to this route cannot credit a wallet or reveal an
+  // invoice. Ignore all submitted data and use a fixed, clean destination.
+  if (requestUrl.pathname === "/api/payment-return") {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    if (req.method !== "GET" && req.method !== "POST") {
+      res.setHeader("Allow", "GET, POST");
+      sendHttpResponse(res, 405, "Method not allowed");
+      return;
+    }
+    req.resume?.();
+    res.statusCode = 303;
+    res.setHeader("Location", WEB_STORE_URL);
+    res.end();
     return;
   }
 

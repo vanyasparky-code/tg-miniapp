@@ -124,6 +124,8 @@ test("Robokassa signs a single full-payment service receipt for every checkout",
     assert.equal(q.get("SignatureValue"),crypto.createHash("md5").update(`demo:${amount.toFixed(2)}:123:${receipt}:test-one:Shp_paymentId=test-id:Shp_paymentType=tokens`).digest("hex"));
     assert.equal(q.get("IsTest"),"1");
     assert.equal(q.has("IncCurrLabel"),false);
+    assert.equal(q.has("SuccessUrl2"),false);
+    assert.equal(q.has("FailUrl2"),false);
   }
   const q=new URL(context.createRobokassaPaymentUrl({id:"legacy-id",price_rub:299,robokassa_inv_id:"124"})).searchParams;
   assert.equal(JSON.parse(decodeURIComponent(q.get("Receipt"))).items[0].sum,299);
@@ -182,7 +184,20 @@ test("custom checkout HTTP body reaches server pricing without allowing price ov
     const q=new URL(result.body.payment_url).searchParams;
     assert.equal(q.get("IsTest"),"1");
     assert.equal(JSON.parse(decodeURIComponent(q.get("Receipt"))).items[0].sum,tokens*2.5);
+    assert.equal(q.get("SuccessUrl2"),"https://redaktop.pro/api/payment-return");
+    assert.equal(q.get("FailUrl2"),"https://redaktop.pro/api/payment-return");
   }
+  // Verified Telegram init_data (mocked identity resolver) keeps provider defaults,
+  // but a website bearer session for a Telegram account returns to the website.
+  context.writeIdentity=async()=>({id:"telegram-user"});
+  const mini=await request({...base,tokens:1,init_data:"signed-telegram-fixture"});
+  const miniQuery=new URL(mini.body.payment_url).searchParams;
+  assert.equal(miniQuery.has("SuccessUrl2"),false);
+  assert.equal(miniQuery.has("FailUrl2"),false);
+  const webTelegram=await request({...base,tokens:1,return_url:"https://untrusted.invalid/",success_url:"https://untrusted.invalid/"});
+  const webTelegramQuery=new URL(webTelegram.body.payment_url).searchParams;
+  assert.equal(webTelegramQuery.get("SuccessUrl2"),"https://redaktop.pro/api/payment-return");
+  assert.equal(webTelegramQuery.get("FailUrl2"),"https://redaktop.pro/api/payment-return");
   for(const tokens of [0,-1,1.5,"1",100001]){
     assert.equal((await request({...base,tokens})).status,400);assert.equal(row,null);
   }
@@ -628,4 +643,41 @@ test("VK purchase status is scoped to the verified account and returns no paymen
   status="pending";assert.equal((await context.getOwnedAnalyticsPaymentStatus({authUserId:"verified"},paymentId)).status,"pending");
   owner="different-account";assert.equal((await context.getOwnedAnalyticsPaymentStatus({authUserId:"verified"},paymentId)).status,"unavailable");
   await assert.rejects(context.getOwnedAnalyticsPaymentStatus({authUserId:"verified"},"invalid"));
+});
+
+
+test("browser token checkout signs fixed SuccessUrl2 and FailUrl2 according to Robokassa ReturnURL",()=>{
+  const {context}=workerFixture(undefined,{ROBOKASSA_MERCHANT_LOGIN:"demo",ROBOKASSA_PASSWORD1:"test-one",ROBOKASSA_PASSWORD2:"test-two",ROBOKASSA_TEST:"1"});
+  const crypto=require("node:crypto");
+  const checkout=context.createRobokassaTokenPaymentUrl({id:"test-id",tokens:1,amount_rub:2.5,robokassa_inv_id:"123"},"ru",true);
+  const q=new URL(checkout.paymentUrl).searchParams;
+  assert.equal(q.get("SuccessUrl2"),"https://redaktop.pro/api/payment-return");
+  assert.equal(q.get("FailUrl2"),"https://redaktop.pro/api/payment-return");
+  assert.equal(q.get("SuccessUrl2Method"),"POST");
+  assert.equal(q.get("FailUrl2Method"),"POST");
+  const signed=`demo:2.50:123:${q.get("Receipt")}:https%3A%2F%2Fredaktop.pro%2Fapi%2Fpayment-return:POST:https%3A%2F%2Fredaktop.pro%2Fapi%2Fpayment-return:POST:test-one:Shp_paymentId=test-id:Shp_paymentType=tokens`;
+  assert.equal(q.get("SignatureValue"),crypto.createHash("md5").update(signed).digest("hex"));
+  assert.match(checkout.paymentUrl,/SuccessUrl2=https%3A%2F%2Fredaktop\.pro%2Fapi%2Fpayment-return&SuccessUrl2Method=POST/);
+  assert.equal(q.get("Shp_paymentType"),"tokens");
+  // No ResultURL/signature/receipt behavior for legacy Telegram is modified.
+  const legacy=new URL(context.createRobokassaTokenPaymentUrl({id:"test-id",tokens:1,amount_rub:2.5,robokassa_inv_id:"123"},"ru",false).paymentUrl).searchParams;
+  assert.equal(legacy.has("SuccessUrl2"),false);
+  assert.equal(legacy.has("FailUrl2"),false);
+  assert.equal(legacy.get("Receipt"),q.get("Receipt"));
+});
+test("payment return never trusts provider-shaped parameters and only redirects to the clean store",async()=>{
+  const {context}=workerFixture();
+  context.handleRobokassaResult=()=>assert.fail("Navigation must not process payments");
+  context.completeVerifiedRobokassaTokenPayment=()=>assert.fail("Navigation must not issue tokens");
+  for (const method of ["GET","POST","PUT"]){
+    const headers={};let body;
+    const req={method,url:"/api/payment-return?OutSum=2.50&InvId=123&SignatureValue=fake&Shp_paymentId=fake&return_url=https%3A%2F%2Funtrusted.invalid",headers:{host:"untrusted.invalid",origin:"https://auth.robokassa.ru"},resume(){}};
+    const res={setHeader(k,v){headers[k]=v},end(value){body=value}};
+    await context.handleHttpRequest(req,res);
+    assert.equal(res.statusCode,method==="PUT"?405:303);
+    assert.equal(headers["Cache-Control"],"no-store");
+    assert.equal(headers["Referrer-Policy"],"no-referrer");
+    if(method==="PUT"){assert.equal(headers.Allow,"GET, POST");assert.equal(headers.Location,undefined);}
+    else{assert.equal(headers.Location,"https://redaktop.pro/");assert.equal(body,undefined);}
+  }
 });
