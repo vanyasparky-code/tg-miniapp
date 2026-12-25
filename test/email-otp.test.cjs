@@ -25,7 +25,7 @@ function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under
     for (const [id, timer] of [...timers]) if (timer.until <= now) { timers.delete(id); timer.fn(); }
   }
   const ctx = vm.createContext({
-    window: {}, location: loc, URL, URLSearchParams, Date: { now: () => now },
+    window: {}, location: loc, URL, URLSearchParams, AbortController, Date: { now: () => now },
     navigator: { onLine: online }, fetch: providerFetch || (() => Promise.reject(new Error('Discovery unavailable'))),
     setTimeout(fn, delay = 0) { const id = ++timerId; timers.set(id, { fn, until: now + delay }); return id; },
     clearTimeout(id) { timers.delete(id); },
@@ -131,7 +131,7 @@ test('late background signup for another email cannot replace current confirmati
   completeSecond(ok({session:null}));await flush();assert.match(f.message.textContent,/Введите код/);
 });
 
-test('email Auth fetch deadline aborts only signup/verify/resend and is wired to production SDK', async () => {
+test('email Auth fetch deadline aborts only signup/verify/resend/otp and is wired to production SDK', async () => {
   let timeouts = [], observed = [];
   const context = vm.createContext({ window: {}, URL, location: { origin: 'https://redaktop.pro' }, AbortController,
     setTimeout(fn, delay) { const t = { fn, delay, cleared: false }; timeouts.push(t); return t; }, clearTimeout(t) { if(t)t.cleared = true; },
@@ -145,7 +145,7 @@ test('email Auth fetch deadline aborts only signup/verify/resend and is wired to
   assert.equal(await request('https://auth.example.invalid/auth/v1/token'), 'passthrough');
   assert.equal(await request('https://auth.example.invalid/storage/v1/object'), 'passthrough');
   assert.equal(timeouts.length, 0);
-  for (const action of ['signup', 'verify', 'resend']) {
+  for (const action of ['signup', 'verify', 'resend', 'otp']) {
     const pending = request(`https://auth.example.invalid/auth/v1/${action}`, {method:'POST'});
     assert.equal(timeouts.at(-1).delay, 20000); assert.equal(observed.at(-1)[1].signal.aborted, false);
     timeouts.at(-1).fn(); await assert.rejects(pending,/aborted/); assert.equal(timeouts.at(-1).cleared,true);
@@ -362,4 +362,22 @@ test('3-minute countdown is advisory; no local acceptance or rejection of OTP, s
   startSignup(f);f.submit();await flush();f.clockAdvance(180000);assert.match(f.expiry.textContent,/прошло 3 минуты/);
   f.set('otp','012345');await f.submit();assert.equal(verifies,1);assert.match(f.message.textContent,/срок действия истёк/);assert.equal(f.closeCount,0);
   const compose=fs.readFileSync(path.join(root,'deploy/firstvds/auth-email-otp.compose.yml'),'utf8');assert.match(compose,/GOTRUE_MAILER_OTP_EXP: '180'/);
+});
+
+test('Yandex linking asks explicitly, signs in to an existing email only, then completes with the proven session', async () => {
+  const email='alpha.test@yandex.ru';const proven={...session,user:{id:'canonical-id',email}};
+  let current=null, sends=0, verifies=0, requests=[];
+  const f=fixture({onAuthStateChange(){},getSession:async()=>ok({session:current}),
+    signInWithOtp:async p=>{sends++;assert.equal(p.email,email);assert.equal(p.options.shouldCreateUser,false);return ok({session:null});},
+    verifyOtp:async p=>{verifies++;assert.deepEqual(asPlain(p),{email,token:'123456',type:'email'});current=proven;return ok({session:proven});}},
+    {initialUrl:'https://redaktop.pro/?social=link',socialBase:'https://supabase-ru.redaktop.pro/social',providerFetch:async(url,opts)=>{
+      if(!url.includes("/yandex/link/"))return {ok:true,json:async()=>["yandex","vk"]};
+      requests.push([url,opts]);return {ok:true,json:async()=>url.endsWith('prepare')?{email}:{linked:true}};
+    }});
+  await f.website.init();assert.equal(f.title,'Привязать Яндекс ID');assert.equal(sends,0);assert.equal(requests.length,0);
+  f.set('email',email);await f.submit();await flush();assert.equal(sends,1);assert.match(f.body,/name="otp"/);assert.equal(requests.length,1);
+  assert.deepEqual(JSON.parse(requests[0][1].body),{email});assert.equal(requests[0][1].credentials,'include');
+  f.set('otp','123456');await f.submit();assert.equal(verifies,1);assert.equal(requests.length,2);
+  assert.match(requests[1][0],/\/complete$/);assert.equal(requests[1][1].headers.Authorization,'Bearer '+proven.access_token);assert.equal(f.closeCount,1);
+  assert.equal(f.sessions.at(-1).user.id,'canonical-id');
 });

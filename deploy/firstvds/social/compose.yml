@@ -11,6 +11,8 @@ services:
     env_file: .social.env
     environment:
       VK_CLIENT_ID: "${VK_CLIENT_ID-54974278}"
+      YANDEX_ACCOUNT_LINKING_ENABLED: "${YANDEX_ACCOUNT_LINKING_ENABLED-false}"
+      YANDEX_ACCOUNT_LINKING_NEW_LINKS_ENABLED: "${YANDEX_ACCOUNT_LINKING_NEW_LINKS_ENABLED-false}"
     volumes:
       - ./server.mjs:/app/server.mjs:ro
     networks: [default, ingress]

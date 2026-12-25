@@ -299,6 +299,23 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
 Не удалось выйти. Попробуйте ещё раз.|Could not sign out. Try again.|No se pudo cerrar sesión. Inténtalo de nuevo.
 Не удалось загрузить аккаунт|Could not load your account|No se pudo cargar tu cuenta
 Создать аккаунт|Create account|Crear cuenta
+Уже есть аккаунт? Войдите с паролем.|Already have an account? Sign in with your password.|¿Ya tienes una cuenta? Inicia sesión con tu contraseña.
+Код неверный или срок действия истёк. Запросите новый код.|The code is incorrect or expired. Request a new code.|El código es incorrecto o ha caducado. Solicita otro.
+Привязать Яндекс ID|Link Yandex ID|Vincular Yandex ID
+Подтвердите ранее зарегистрированную почту Яндекса, чтобы история и баланс были общими. Входы через VK и Telegram не изменятся.|Verify your previously registered Yandex email to use one history and balance. VK and Telegram sign-in will not change.|Verifica tu correo de Yandex ya registrado para compartir el historial y saldo. Los accesos con VK y Telegram no cambiarán.
+Отправить код|Send code|Enviar código
+Подтвердить код и привязать|Verify code and link|Verificar código y vincular
+Продолжить отдельно|Continue separately|Continuar por separado
+Завершить привязку|Finish linking|Completar vinculación
+Укажите ранее подтверждённую почту этого аккаунта Яндекса.|Enter the previously verified email of this Yandex account.|Introduce el correo ya verificado de esta cuenta de Yandex.
+Профили уже связаны или содержат данные. Ничего не объединено. Обратитесь в поддержку.|The profiles are already linked or contain data. Nothing was merged. Contact support.|Los perfiles ya están vinculados o contienen datos. No se han fusionado. Contacta con soporte.
+Не удалось подтвердить владение этой почтой. Войдите заново.|Could not verify ownership of this email. Sign in again.|No se pudo verificar la titularidad de este correo. Inicia sesión de nuevo.
+Время подтверждения истекло. Начните вход через Яндекс ID заново.|Verification expired. Start Yandex ID sign-in again.|La verificación ha caducado. Inicia de nuevo la sesión con Yandex ID.
+Не удалось начать подтверждение. Попробуйте ещё раз.|Could not start verification. Try again.|No se pudo iniciar la verificación. Inténtalo de nuevo.
+Не удалось завершить привязку. Попробуйте ещё раз.|Could not finish linking. Try again.|No se pudo completar la vinculación. Inténtalo de nuevo.
+Не удалось войти через Яндекс ID. Попробуйте ещё раз.|Could not sign in with Yandex ID. Try again.|No se pudo iniciar sesión con Yandex ID. Inténtalo de nuevo.
+Введите код из письма для привязки Яндекс ID.|Enter the code from your email to link Yandex ID.|Introduce el código de tu correo para vincular Yandex ID.
+Яндекс ID привязан к общему профилю. Войдите заново.|Your Yandex ID is linked to the shared profile. Sign in again.|Tu Yandex ID se ha vinculado al perfil común. Inicia sesión de nuevo.
 Подтвердите почту|Verify your email|Verifica tu correo
 Код из письма|Code from your email|Código del correo electrónico
 Подтвердите пароль|Repeat password|Repite la contraseña

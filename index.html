@@ -26,7 +26,7 @@
     .language-control svg{width:17px;height:17px}
     .language-control select{min-height:38px;max-width:118px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-size:13px}
     .topbar-user{margin-left:0;min-width:0}.topbar-user .avatar{flex:none}.topbar-user span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
-    .topbar-auth{flex:none}.auth-form{display:grid;gap:14px;margin-top:18px}.auth-form label{display:grid;gap:6px;font-size:14px;font-weight:650}.auth-form .auth-message{margin:0}.auth-form .error{color:#ff9797}.auth-password-field{display:grid;gap:6px;min-width:0}.auth-password-box{position:relative;display:grid;min-width:0}.auth-password-box .input{padding-right:52px}.auth-password-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:40px;border:0;border-radius:6px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}.auth-password-toggle:hover,.auth-password-toggle:focus-visible{color:var(--text);outline:2px solid var(--red-bright);outline-offset:-2px}.auth-password-toggle span[hidden]{display:none!important}.auth-password-toggle svg{width:20px;height:20px}.auth-code-expiry{font-size:13px;color:var(--muted);margin:0;line-height:1.35}
+    .topbar-auth{flex:none}.auth-form{display:grid;gap:14px;margin-top:18px}.auth-form label{display:grid;gap:6px;font-size:14px;font-weight:650}.auth-form .auth-message{margin:0}.auth-form .error{color:#ff9797}.auth-existing-link{border:0;background:transparent;color:#f9b4b4;text-align:left;padding:0;cursor:pointer;font-size:13px}.auth-password-field{display:grid;gap:6px;min-width:0}.auth-password-box{position:relative;display:grid;min-width:0}.auth-password-box .input{padding-right:52px}.auth-password-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:40px;border:0;border-radius:6px;background:transparent;color:var(--muted);display:grid;place-items:center;cursor:pointer}.auth-password-toggle:hover,.auth-password-toggle:focus-visible{color:var(--text);outline:2px solid var(--red-bright);outline-offset:-2px}.auth-password-toggle span[hidden]{display:none!important}.auth-password-toggle svg{width:20px;height:20px}.auth-code-expiry{font-size:13px;color:var(--muted);margin:0;line-height:1.35}
     .auth-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}.auth-links button{border:0;background:none;color:#f9b4b4;padding:6px 0;cursor:pointer;font-size:13px}
     .sidebar-bottom:has(.web-access[hidden]){display:none}
     .wallet-currency-note{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.45}
@@ -242,12 +242,14 @@
     function restoreCompactDesktopMode(){if(!isDesktopTelegram||!tg?.isFullscreen||typeof tg?.exitFullscreen!=="function")return;try{tg.exitFullscreen()}catch(error){console.warn("FULLSCREEN EXIT FAILED:",error?.message||error)}}
     async function apiRequest(path,options={}){
       const headers={"Content-Type":"application/json"};
-      const accessToken=activeWebsiteSession()?(await db.auth.getSession()).data.session?.access_token:webSessionToken;
+      const hadWebSession=Boolean(activeWebsiteSession()),requestSession=hadWebSession?(await db.auth.getSession()).data.session:null;
+      const accessToken=hadWebSession?requestSession?.access_token:webSessionToken;
       if(accessToken)headers.Authorization=`Bearer ${accessToken}`;
       const response=await fetch(`${API_BASE_URL}${path}`,{method:options.method||"GET",headers,body:options.body?JSON.stringify(options.body):undefined});
       const data=await response.json().catch(()=>({}));
       if(!response.ok){
         if(response.status===401&&webSessionToken&&!telegramInitData){clearTelegramSession();clearAccount();applyUser()}
+        if(response.status===401&&data?.code==="AUTH_RELINKED"&&requestSession?.user.id&&requestSession.user.id===activeWebsiteSession()?.user.id){void websiteAuth.signOut().catch(()=>{});toast("Яндекс ID привязан к общему профилю. Войдите заново.")}
         const error=new Error(data?.error||`API error: ${response.status}`);error.status=response.status;error.code=data?.code;error.details=data?.details||{};throw error;
       }
       return data;

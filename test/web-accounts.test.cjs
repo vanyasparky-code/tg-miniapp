@@ -800,3 +800,12 @@ test("merchant return routes valid signed POST to fixed URL; unsigned/unknown/fa
   const badMethod=await request("/api/payment-return/success","PUT","",form.toString());
   assert.equal(badMethod.status,405);assert.equal(badMethod.headers.Allow,"GET, POST");
 });
+
+test('Yandex link fencing rejects stale source JWTs, fails closed, and allows canonical accounts',async()=>{
+  const {context,database}=workerFixture({id:'auth-a',user_metadata:{}},{YANDEX_ACCOUNT_LINKING_ENABLED:'true'});
+  const req={headers:{authorization:'Bearer header.payload.signature'}};
+  database.rpc=async(name,args)=>{assert.equal(name,'redaktop_yandex_source_linked');assert.equal(args.p_auth_user_id,'auth-a');return {data:true,error:null};};
+  await assert.rejects(context.resolvePlatformIdentity(req),/linked. Sign in again/);
+  database.rpc=async()=>({data:null,error:{message:'unavailable'}});await assert.rejects(context.resolvePlatformIdentity(req),/verify linked account/);
+  database.rpc=async()=>({data:false,error:null});assert.equal((await context.resolvePlatformIdentity(req)).authUserId,'auth-a');
+});

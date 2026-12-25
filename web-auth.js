@@ -2,7 +2,7 @@
   // Limit only the email confirmation HTTP calls. Other Auth, Storage and API requests keep their existing behavior.
   window.redaktopWebsiteAuthFetch = async function (input, init = {}) {
     const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url, location.origin);
-    if (!/\/auth\/v1\/(signup|verify|resend)$/.test(url.pathname)) return fetch(input, init);
+    if (!/\/auth\/v1\/(signup|verify|resend|otp)$/.test(url.pathname)) return fetch(input, init);
     const controller = new AbortController();
     const previous = init.signal || (typeof input === "object" && input?.signal);
     const propagateAbort = () => controller.abort(previous?.reason);
@@ -184,6 +184,7 @@
         body: `
           <form id="websiteAuthForm" class="auth-form">
             ${needsEmail ? `<label><span>Электронная почта</span><input class="input" type="email" name="email" autocomplete="email" ${confirming ? "readonly" : ""} required></label>` : ""}
+            ${mode === "sign-up" ? '<button class="auth-existing-link" type="button" data-auth-mode="sign-in">Уже есть аккаунт? Войдите с паролем.</button>' : ""}
             ${confirming ? '<label><span>Код из письма</span><input class="input" type="text" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" minlength="6" maxlength="10" aria-describedby="websiteCodeExpiry websiteAuthMessage" required></label><p class="auth-code-expiry" id="websiteCodeExpiry" aria-live="off"></p>' : ""}
             ${needsPassword ? passwordField({ name:"password", label:mode === "recovery" ? "Новый пароль" : "Пароль", autocomplete:mode === "sign-in" ? "current-password" : "new-password", minimum:mode !== "sign-in" }) : ""}
             ${mode === "sign-up" ? passwordField({ name:"passwordConfirmation", label:"Подтвердите пароль", autocomplete:"new-password", minimum:true, described:true }) : ""}
@@ -393,14 +394,117 @@
       }, "Не удалось войти через Google.");
     }
 
+    const linkErrors = {
+      otp_expired: "Код неверный или срок действия истёк. Запросите новый код.",
+      NOT_ELIGIBLE:"Укажите ранее подтверждённую почту этого аккаунта Яндекса.",
+      LINK_CONFLICT:"Профили уже связаны или содержат данные. Ничего не объединено. Обратитесь в поддержку.",
+      PROOF_REQUIRED:"Не удалось подтвердить владение этой почтой. Войдите заново.",
+      PROOF_EXPIRED:"Время подтверждения истекло. Начните вход через Яндекс ID заново.",
+      RATE_LIMIT:"Слишком много попыток. Попробуйте позже.",
+    };
+    async function yandexLinkRequest(action, body, accessToken) {
+      if(!socialEnabled)throw Error("Unsupported origin");
+      const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
+      try {
+        const response=await fetch(trustedSocialBase+"/yandex/link/"+action,{method:"POST",credentials:"include",signal:controller.signal,
+          headers:{"Content-Type":"application/json",...(accessToken?{Authorization:"Bearer "+accessToken}:{})},body:JSON.stringify(body||{})});
+        const data=await response.json();
+        if(!response.ok)throw Object.assign(new Error("Yandex link failed"),{code:data.code});
+        return data;
+      } finally {clearTimeout(timer);}
+    }
+    function showYandexLink({email="",verify=false,sendCode=false}={}) {
+      const current=++revision;clearTimeout(resendTimer);
+      openModal({title:"Привязать Яндекс ID",body:`<form id="websiteAuthForm" class="auth-form">
+        <p class="auth-message">Подтвердите ранее зарегистрированную почту Яндекса, чтобы история и баланс были общими. Входы через VK и Telegram не изменятся.</p>
+        <label><span>Электронная почта</span><input class="input" type="email" name="email" autocomplete="email" ${verify?"readonly":""} required></label>
+        ${verify?'<label><span>Код из письма</span><input class="input" type="text" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" minlength="6" maxlength="10" required></label><p class="auth-code-expiry">Код действует 3 минуты с момента отправки.</p>':""}
+        <p class="auth-message" id="websiteAuthMessage" role="status" hidden></p>
+        <button type="submit" class="button primary full" id="yandexLinkSubmit">${verify?"Подтвердить код и привязать":"Отправить код"}</button>
+        ${verify?'<button type="button" class="button secondary full" id="yandexLinkResend">Отправить код повторно</button>':""}
+        <button type="button" class="button secondary full" id="yandexLinkSkip">Продолжить отдельно</button>
+      </form>`});
+      const form=document.getElementById("websiteAuthForm"),emailInput=form.elements.namedItem("email"),message=document.getElementById("websiteAuthMessage");
+      const resend=document.getElementById("yandexLinkResend"),submit=document.getElementById("yandexLinkSubmit"),otp=form.elements.namedItem("otp");
+      emailInput.value=email;
+      const isCurrent=()=>current===revision&&form.isConnected&&form.closest(".modal-backdrop")?.classList.contains("open");
+      let busy=false,provedSession=null,userInteracted=false;
+      function report(value,isError=false){message.textContent=value;message.hidden=!value;message.classList.toggle("error",isError);}
+      function refreshResend(){if(!resend||!isCurrent())return;clearTimeout(resendTimer);const wait=nextResend(email)-Date.now();resend.disabled=busy||!!provedSession||wait>0;resend.textContent=wait>0?`Отправить новый код через ${Math.ceil(wait/1000)} с`:"Отправить код повторно";if(wait>0)resendTimer=setTimeout(refreshResend,Math.min(1000,wait));}
+      async function run(action,fallback){
+        if(busy||!isCurrent())return;busy=true;let expired=false,timer;
+        const active=()=>!expired&&isCurrent();const buttons=[...form.querySelectorAll("button")];buttons.forEach(b=>b.disabled=true);
+        try{await Promise.race([action(active),new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error("Timed out"));},25000);})]);}
+        catch(error){if(isCurrent())report(linkErrors[error.code]||errors[error.code]||fallback,true);}
+        finally{clearTimeout(timer);busy=false;buttons.forEach(b=>b.disabled=false);refreshResend();}
+      }
+      async function prepare(address,active){
+        const result=await yandexLinkRequest("prepare",{email:address});
+        if(typeof result.email!=="string")throw Error("Invalid response");
+        if(active())showYandexLink({email:result.email,verify:true,sendCode:true});
+      }
+      async function complete(active){
+        if(!provedSession?.access_token)throw Error("Missing proof");
+        const currentSession=(await auth.getSession()).data.session;
+        if(!active()||!currentSession?.access_token||currentSession.user?.id!==provedSession.user?.id)throw Object.assign(Error("Stale proof"),{code:"PROOF_REQUIRED"});
+        const result=await yandexLinkRequest("complete",{},currentSession.access_token);
+        if(result.linked!==true)throw Error("Link failed");
+        if(active()){
+          resendAfter.delete(emailKey(email));
+          Promise.resolve(updateSession(provedSession)).catch(()=>{});
+          closeModal();
+        }
+      }
+      form.onsubmit=event=>{
+        event.preventDefault();userInteracted=true;
+        if(!verify)return run(active=>prepare(emailInput.value.trim(),active),"Не удалось начать подтверждение. Попробуйте ещё раз.");
+        return run(async active=>{
+          report("Проверяем код…");
+          if(!provedSession){
+            const token=otp.value.trim();if(!/^[0-9]{6,10}$/.test(token))throw Object.assign(Error("Invalid code"),{code:"otp_expired"});
+            const {data,error}=await auth.verifyOtp({email,token,type:"email"});if(error)throw error;
+            if(!data?.session||data.session.user?.email?.toLowerCase()!==email.toLowerCase())throw Error("Invalid proof");
+            if(!active())return;
+            provedSession=data.session;otp.disabled=true;submit.textContent="Завершить привязку";
+          }
+          await complete(active);
+        },"Не удалось завершить привязку. Попробуйте ещё раз.");
+      };
+      if(resend){
+        refreshResend();resend.onclick=()=>{if(nextResend(email)>Date.now()||provedSession)return;userInteracted=true;return run(active=>prepare(email,active),"Не удалось отправить код. Попробуйте ещё раз позже.");};
+        otp.focus?.();
+      }
+      document.getElementById("yandexLinkSkip").onclick=()=>run(async active=>{
+        const result=await yandexLinkRequest("skip",{});if(!active()||!result.token_hash)throw Error("Invalid handoff");
+        const {data,error}=await auth.verifyOtp({type:"email",token_hash:result.token_hash});if(error||!data?.session)throw Error("Invalid handoff");
+        if(active()){Promise.resolve(updateSession(data.session)).catch(()=>{});closeModal();}
+      },"Не удалось войти через Яндекс ID. Попробуйте ещё раз.");
+      // Only a successful explicit prepare action opens the OTP form with sendCode=true.
+      if(sendCode&&verify){
+        postponeResend(email);refreshResend();report(waitingForCode);
+        void (async()=>{
+          let timer;
+          try{
+            const result=await Promise.race([auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:callbackUrl()}}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Timed out")),25000);})]);
+            if(result.error)throw result.error;
+            if(isCurrent()&&!userInteracted)report("Введите код из письма для привязки Яндекс ID.");
+          }catch(error){if(isCurrent()&&!userInteracted)report(errors[error.code]||delayedSignup,!!error.code);}
+          finally{clearTimeout(timer);}
+        })();
+      }
+    }
+
     async function init() {
       const url = new URL(location.href);
       const socialResult = url.searchParams.get("social");
+      const yandexLinkPending=socialResult==="link"&&socialEnabled;
       if (socialResult && socialBase) {
         url.searchParams.delete("social");
         history.replaceState(null, "", url);
         try {
-          if (socialResult !== "finish") throw Error();
+          if(yandexLinkPending) { /* restored after the existing Supabase session is initialized */ }
+          else if (socialResult !== "finish") throw Error();
+          else {
           const response = await fetch(socialBase + "/finish", {
             method: "POST", credentials: "include", signal: AbortSignal.timeout(10000),
           });
@@ -408,6 +512,7 @@
           const { token_hash } = await response.json();
           const { data, error } = await auth.verifyOtp({ type: "email", token_hash });
           if (error || !data.session) throw Error();
+          }
         } catch {
           show("sign-in", "Вход отменён или время ожидания истекло. Попробуйте ещё раз.");
         }
@@ -423,6 +528,7 @@
       });
       const { data } = await auth.getSession();
       await updateSession(data.session);
+      if(yandexLinkPending)showYandexLink();
       if (recovery && data.session && !hasCallbackError) show("recovery");
       if (hasCallbackError || (recovery && !data.session)) show("sign-in", "Ссылка истекла или вход был отменён.");
       if (recovery || hasCallbackError) {

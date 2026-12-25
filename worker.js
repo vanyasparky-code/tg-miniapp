@@ -4138,6 +4138,12 @@ async function resolvePlatformIdentity(req, body = {}) {
   }
 
   const user = data.user;
+  if (process.env.YANDEX_ACCOUNT_LINKING_ENABLED === "true") {
+    // Never use stale Yandex synthetic sessions after linking; canonical login must be renewed.
+    const { data: linkedSource, error: linkError } = await supabase.rpc("redaktop_yandex_source_linked", { p_auth_user_id: user.id });
+    if (linkError || typeof linkedSource !== "boolean") throw createHttpError("Unable to verify linked account. Try again.",503,"AUTH_LINK_UNAVAILABLE");
+    if (linkedSource) throw createHttpError("Your Yandex ID was linked. Sign in again.",401,"AUTH_RELINKED");
+  }
   const name = user.user_metadata?.full_name;
   return {
     authUserId: user.id,
