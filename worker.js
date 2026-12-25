@@ -4196,23 +4196,25 @@ function verifyHistoryDownloadToken(token) {
   return decoded;
 }
 
-async function upsertPlatformUser(identity) {
+async function upsertPlatformUser(identity, { detectCreation = false } = {}) {
   const web = Boolean(identity.authUserId);
   const identityColumn = web ? "auth_user_id" : "telegram_user_id";
-  const { data: user, error } = await supabase
-    .from("app_users")
-    .upsert(
-      {
-        [identityColumn]: String(web ? identity.authUserId : identity.id),
-        username: identity.username || null,
-        first_name: identity.first_name || null,
-        last_name: identity.last_name || null,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: identityColumn }
-    )
-    .select("id, telegram_user_id, username, first_name, last_name, balance_tokens")
-    .single();
+  const values = {
+    [identityColumn]: String(web ? identity.authUserId : identity.id),
+    username: identity.username || null,
+    first_name: identity.first_name || null,
+    last_name: identity.last_name || null,
+    updated_at: new Date().toISOString(),
+  };
+  const columns = "id, telegram_user_id, username, first_name, last_name, balance_tokens";
+  if (detectCreation) {
+    const { data: inserted, error: insertError } = await supabase.from("app_users")
+      .upsert(values, { onConflict: identityColumn, ignoreDuplicates: true }).select(columns).maybeSingle();
+    if (insertError) throw new Error("Platform account creation failed");
+    if (inserted) return { ...inserted, registration_created: true };
+  }
+  const { data: user, error } = await supabase.from("app_users")
+    .upsert(values, { onConflict: identityColumn }).select(columns).single();
 
   if (error || !user) {
     throw new Error(`Platform user upsert failed: ${error?.message || "unknown"}`);
@@ -4778,7 +4780,7 @@ async function getPlatformCatalog() {
 }
 
 async function getPlatformAccount(telegramUser) {
-  const user = await upsertPlatformUser(telegramUser);
+  const user = await upsertPlatformUser(telegramUser, { detectCreation: true });
 
   return {
     user: {
@@ -4789,7 +4791,21 @@ async function getPlatformAccount(telegramUser) {
       last_name: user.last_name,
     },
     balance_tokens: Number(user.balance_tokens || 0),
+    registration_created: user.registration_created === true,
   };
+}
+
+async function getOwnedAnalyticsPaymentStatus(identity, paymentId) {
+  if (typeof paymentId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(paymentId))
+    throw createHttpError("Invalid payment ID", 400);
+  const identityColumn = identity.authUserId ? "auth_user_id" : "telegram_user_id";
+  const identityValue = String(identity.authUserId || identity.id);
+  const { data: owner, error: accountError } = await supabase.from("app_users").select("id").eq(identityColumn,identityValue).maybeSingle();
+  if (accountError) throw new Error("Account unavailable");
+  if (!owner) return { status:"unavailable" };
+  const { data: payment, error } = await supabase.from("token_payments").select("status").eq("id",paymentId).eq("user_id",owner.id).maybeSingle();
+  if (error) throw new Error("Payment status unavailable");
+  return { status: ["pending","paid","failed","cancelled"].includes(payment?.status) ? payment.status : "unavailable" };
 }
 
 function getTemplateTokenPrice(
@@ -5758,6 +5774,13 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
         201,
         await createPaidCustomGeneration(await writeIdentity(req, body), body)
       );
+      return true;
+    }
+
+    if (requestUrl.pathname === "/api/analytics/payment-status" && req.method === "POST") {
+      const body = await readJsonRequest(req);
+      const identity = await resolvePlatformIdentity(req,body);
+      sendJsonResponse(res,200,await getOwnedAnalyticsPaymentStatus(identity,body.payment_id));
       return true;
     }
 

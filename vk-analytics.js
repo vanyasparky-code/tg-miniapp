@@ -1,0 +1,157 @@
+/* Optional, consented VK analytics. No account IDs, payment IDs, values or credentials go to VK. */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.RedaktopVK = api;
+})(typeof window !== "undefined" ? window : globalThis, function () {
+  "use strict";
+  const ID = "3831727";
+  const CONSENT = "redaktop_vk_analytics_v1";
+  const PENDING = "redaktop_vk_pending_payments_v1";
+  const REG = "redaktop_vk_registration_v1";
+  const TTL = 48 * 60 * 60 * 1000;
+  const HOSTS = new Set(["redaktop.pro", "www.redaktop.pro"]);
+  const TEMPLATES = new Set(["gift_under_tree","dance_with_dog","rap_in_car","zombie_drama","rap_in_studio","popstar","tektonik"]);
+  const safeToken = /^[A-Za-z0-9._~-]{1,256}$/;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const strings = {
+    ru: ["Аналитические cookie", "Разрешить аналитику VK для оценки рекламы? Она учитывает посещения, регистрацию и подтверждённые покупки. Отказ не ограничивает сервис.", "Разрешить", "Отказаться", "Настройки аналитики", "Политика конфиденциальности", "Отключить аналитику (страница обновится)", "Закрыть"],
+    en: ["Analytics cookies", "Allow VK analytics to measure advertising? It counts visits, registrations and confirmed purchases. Declining does not limit the service.", "Allow", "Decline", "Analytics settings", "Privacy policy", "Disable analytics (reload page)", "Close"],
+    es: ["Cookies de análisis", "¿Permitir el análisis de VK para medir la publicidad? Registra visitas, registros y compras confirmadas. Rechazar no limita el servicio.", "Permitir", "Rechazar", "Ajustes de análisis", "Política de privacidad", "Desactivar análisis (recargar página)", "Cerrar"]
+  };
+  function safeAddress(href) {
+    try {
+      const current = new URL(href);
+      if (current.protocol !== "https:" || !HOSTS.has(current.hostname) || current.port || current.username || current.password || current.hash || !["/", "/index.html"].includes(current.pathname)) return null;
+      const clean = new URL("/", current.origin);
+      for (const [k,v] of current.searchParams) {
+        if (k === "template" || k === "startapp") {
+          if (!TEMPLATES.has(v) && v !== "repeat") return null;
+          if (TEMPLATES.has(v)) clean.searchParams.set("template",v);
+        } else if (k === "rb_clickid") {
+          if (!safeToken.test(v)) return null;
+          clean.searchParams.set(k,v);
+        } else if (/^utm_(source|medium|campaign|content|term|id)$/.test(k)) {
+          if (!safeToken.test(v)) return null;
+          // Attribution is carried by VK's own click ID; don't forward arbitrary UTM values.
+        } else return null;
+      }
+      return clean.href;
+    } catch { return null; }
+  }
+  function safeReferrer(value) {
+    try { const ref = new URL(value); return /^https?:$/.test(ref.protocol) ? ref.origin + "/" : ""; }
+    catch { return ""; }
+  }
+  function createTracker({ win, doc, storage, apiRequest, isAuthenticated, telegram = false, now = Date.now }) {
+    let running = false, ready = false, started = false, polling = false, open = false;
+    const enabled = !telegram && (() => { try { const u=new URL(win.location.href); return u.protocol==="https:"&&HOSTS.has(u.hostname)&&!u.port; } catch{return false;} })();
+    const get = k => { try { return storage.getItem(k); } catch { return null; } };
+    const put = (k,v) => { try { storage.setItem(k,v); return true; } catch { return false; } };
+    const del = k => { try { storage.removeItem(k); } catch {} };
+    const consent = () => get(CONSENT) === "yes";
+    const pending = () => { try { const obj=JSON.parse(get(PENDING)||"{}"); return Object.fromEntries(Object.entries(obj).filter(([id,time])=>uuid.test(id)&&Number.isFinite(time)&&now()-time>=0&&now()-time<=TTL)); } catch { return {}; } };
+    const savePending = obj => put(PENDING,JSON.stringify(obj));
+    function send(goal) {
+      if (!enabled || !ready || !consent() || !started || !["registration","purchase"].includes(goal)) return false;
+      const url = safeAddress(win.location.href);
+      if (!url) return false;
+      win._tmr.push({id:ID,type:"reachGoal",goal,url,referrer:safeReferrer(doc.referrer)});
+      return true;
+    }
+    function start() {
+      if (!enabled || !ready || !consent() || started) return;
+      const url = safeAddress(win.location.href);
+      if (!url) return;
+      win._tmr = win._tmr || [];
+      win._tmr.push({id:ID,type:"pageView",start:now(),url,referrer:safeReferrer(doc.referrer)});
+      const script = doc.createElement("script");
+      script.async = true; script.id = "redaktop-vk-pixel"; script.src = "https://top-fwz1.mail.ru/js/code.js";
+      script.referrerPolicy = "no-referrer";
+      (doc.head || doc.documentElement).appendChild(script);
+      started = true;
+    }
+    async function locked(action) {
+      if (win.navigator?.locks?.request) return win.navigator.locks.request("redaktop-vk-goal-claim", action);
+      return action();
+    }
+    function recordRegistration() {
+      if (enabled && consent()) { put(REG,String(now())); flushRegistration(); }
+    }
+    function flushRegistration() {
+      if (!enabled || !ready || !consent() || !started || !safeAddress(win.location.href)) return;
+      void locked(() => {
+        const stamp = Number(get(REG));
+        if (!stamp || now()-stamp<0 || now()-stamp>TTL) { del(REG); return; }
+        if (!consent()) return;
+        // Claim before queueing, to avoid repeated emissions across reloads.
+        del(REG);
+        if (get(REG)===null) send("registration");
+      }).catch(()=>{});
+    }
+    function recordCheckout(id) {
+      if (!enabled || !consent() || !uuid.test(String(id||""))) return;
+      const entries=pending(); entries[id]=now(); savePending(entries);
+    }
+    async function poll() {
+      if (!enabled || !ready || !consent() || !started || !safeAddress(win.location.href) || !isAuthenticated() || polling || doc.hidden) return;
+      polling=true;
+      try {
+        const entries=pending();
+        savePending(entries);
+        for (const id of Object.keys(entries).slice(0,20)) {
+          if (!consent() || !isAuthenticated()) break;
+          let result;
+          try { result=await apiRequest("/api/analytics/payment-status",{method:"POST",body:{payment_id:id}}); }
+          catch { continue; }
+          if (result?.status === "paid") {
+            await locked(() => {
+              const current=pending();
+              if (!Object.hasOwn(current,id) || !consent() || !safeAddress(win.location.href)) return;
+              delete current[id];
+              if (savePending(current)) send("purchase");
+            });
+          } else if (["failed","cancelled","unavailable"].includes(result?.status)) {
+            await locked(() => {const current=pending(); delete current[id]; savePending(current);});
+          }
+        }
+      } finally { polling=false; }
+    }
+    let container, button, panel, title, copy, accept, decline, policy, close;
+    function ui() {
+      if (!enabled || container) return;
+      container=doc.createElement("aside"); container.className="vk-consent";
+      button=doc.createElement("button"); button.type="button"; button.className="vk-consent-settings";
+      panel=doc.createElement("section"); panel.className="vk-consent-panel"; panel.setAttribute("role","region");
+      title=doc.createElement("strong"); copy=doc.createElement("p"); policy=doc.createElement("a"); policy.href="/policy.html"; policy.target="_blank"; policy.rel="noopener noreferrer";
+      const actions=doc.createElement("div"); actions.className="vk-consent-actions";
+      accept=doc.createElement("button"); accept.type="button"; accept.className="vk-consent-primary";
+      decline=doc.createElement("button"); decline.type="button";
+      close=doc.createElement("button"); close.type="button";
+      actions.append(accept,decline,close); panel.append(title,copy,policy,actions); container.append(button,panel); doc.body.appendChild(container);
+      open=get(CONSENT)!=="yes"&&get(CONSENT)!=="no";
+      button.onclick=()=>{open=!open;render();};
+      close.onclick=()=>{open=false;render();};
+      accept.onclick=()=>{ if (put(CONSENT,"yes")) { open=false;render();start();flushRegistration();void poll(); } };
+      decline.onclick=()=>{ const wasStarted=started; del(PENDING);del(REG);if(!put(CONSENT,"no")){del(CONSENT);}open=false;render();if(wasStarted)win.location.reload(); };
+      render();
+    }
+    function render() {
+      if (!container) return;
+      const t=strings[doc.documentElement.lang]||strings.en;
+      button.textContent=t[4];title.textContent=t[0];copy.textContent=t[1];policy.textContent=t[5];accept.textContent=t[2]; decline.textContent=consent()?t[6]:t[3];close.textContent=t[7];
+      panel.hidden=!open;button.hidden=open;accept.hidden=consent();close.hidden=get(CONSENT)!=="yes"&&get(CONSENT)!=="no";panel.setAttribute("aria-label",t[0]);
+    }
+    function init() {
+      if (!enabled || running) return;
+      running=true;ui();
+      win.addEventListener("storage",e=>{if(e.key===CONSENT){if(!consent()){del(PENDING);del(REG);if(started)win.location.reload();}else{start();flushRegistration();void poll();}render();}});
+      doc.addEventListener("visibilitychange",()=>{ if(!doc.hidden){start();flushRegistration();void poll();} });
+      win.setInterval(()=>{if(!doc.hidden)void poll();},30000);
+    }
+    function markReady(){ ready=true;start();flushRegistration();void poll(); }
+    const isolate = fn => (...args) => { try { const result=fn(...args); if(result?.catch)return result.catch(()=>{}); return result; } catch {} };
+    return {init:isolate(init),markReady:isolate(markReady),recordRegistration:isolate(recordRegistration),recordCheckout:isolate(recordCheckout),poll:isolate(poll),render:isolate(render)};
+  }
+  return {createTracker,safeAddress,safeReferrer,ID};
+});

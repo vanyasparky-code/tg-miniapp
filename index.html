@@ -32,6 +32,7 @@
     .wallet-currency-note{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.45}
     .package-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
     @media(max-width:860px){.topbar-auth{width:38px;min-height:38px;padding:0}.topbar-auth span,.language-control svg{display:none}.language-control select{width:83px}.topbar-back span{display:none}.topbar-back{justify-content:center;width:40px;padding:0}.mobile-brand .brand-logo{max-width:min(28vw,145px)}}
+    .vk-consent{position:fixed;right:14px;bottom:14px;z-index:90;max-width:min(370px,calc(100vw - 28px))}.vk-consent-panel{background:#1b1b1f;color:#f7f5f3;border:1px solid #47474f;border-radius:12px;padding:15px;box-shadow:0 10px 40px #0008;font:14px/1.45 system-ui}.vk-consent-panel p{margin:8px 0;color:#d4d1d1}.vk-consent-panel a{color:#f9b4b4}.vk-consent-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.vk-consent button{color:#f7f5f3;background:#29292f;border:1px solid #555;border-radius:7px;padding:8px 11px;font:inherit;cursor:pointer}.vk-consent button.vk-consent-primary{background:#e23232;border-color:#e23232}.vk-consent-settings{font-size:12px!important}.vk-consent [hidden]{display:none!important}
   </style>
   <style>
     [hidden]{display:none!important}
@@ -166,6 +167,7 @@
   <script src="./assets/lucide.min.js"></script>
   <script src="./i18n.js"></script>
   <script src="./web-auth.js"></script>
+  <script src="./vk-analytics.js"></script>
   <script src="./assets/composer.js"></script>
   <script>
     const SUPABASE_URL="https://supabase-ru.redaktop.pro";
@@ -248,6 +250,7 @@
       }
       return data;
     }
+    const vkTracking=(()=>{try{if(window.RedaktopVK)return RedaktopVK.createTracker({win:window,doc:document,storage:(()=>{try{return window.localStorage}catch{return null}})(),apiRequest,isAuthenticated:()=>hasAuth(),telegram:Boolean(tg)})}catch{}const noop=()=>{};return {init:noop,markReady:noop,recordRegistration:noop,recordCheckout:noop,render:noop}})();
     function toast(message){const el=document.getElementById("toast");el.textContent=message;el.classList.add("show");clearTimeout(state.timer);state.timer=setTimeout(()=>el.classList.remove("show"),3400)}
     const previews=new IntersectionObserver(entries=>{
       for(const {target:video,isIntersecting} of entries){
@@ -607,6 +610,7 @@
     function applyAccount(account){
       if(account?.user){tgUser=account.user;platformUserId=account.user.id;telegramUserId=account.user.telegram_user_id||null}
       state.balance=Number(account?.balance_tokens||0);
+      if(account?.registration_created===true)vkTracking.recordRegistration();
       applyUser();
     }
     function clearTelegramSession(){
@@ -687,6 +691,7 @@
       button.disabled=true;label.textContent="Создаём ссылку...";amount.hidden=true;
       try{
         const checkout=await apiRequest("/api/token-checkout",{method:"POST",body:{init_data:telegramInitData,package_id:p.id,...(p.id==="custom"?{tokens:p.tokens}:{}),legal_accepted:true,language:RedaktopI18n.language}});
+        vkTracking.recordCheckout(checkout.payment_id);
         closeModal();if(tg?.openLink)tg.openLink(checkout.payment_url);else location.href=checkout.payment_url;
       }catch(error){
         console.error("TOKEN CHECKOUT ERROR:",error);
@@ -747,10 +752,12 @@
     function bindStudioVariantSelector(){document.getElementById("studioVariantSelector").addEventListener("click",event=>{const button=event.target.closest("[data-studio-variant]");if(button)setStudioVariant(button.dataset.studioVariant)})}
     async function init(){
       RedaktopI18n.init({fallback:tg?"ru":"en",onChange:()=>{
+        vkTracking.render();
         if(state.view==="history")renderHistory(state.historyOrders);
         refreshPaymentPrices();
         if(state.view==="wallet"||document.getElementById("modalBackdrop").classList.contains("open")&&document.getElementById("paymentCharge"))loadPaymentRates();
       }});
+      vkTracking.init();
       prepareComposer();bindUploadDropZones();mountComposer("home");setMode("custom");
       restoreCompactDesktopMode();applyUser();renderPackages();bind();bindStudioVariantSelector();icons();updateFullscreenToggle();
       document.getElementById("websiteSignIn").onclick=()=>websiteAuth.show();
@@ -760,6 +767,7 @@
       if(!requested)navigate("home");
       if(!tg)await websiteAuth.init();
       if(!tg)await finishDirectTelegramLogin();
+      vkTracking.markReady();
       if(hasAuth()&&!platformUserId)await loadAccount();
       await catalogReady;
       document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadAccount();if(state.view==="history")loadHistory()}});

@@ -429,9 +429,11 @@ function workerFixture(authUser = { id: "auth-a", user_metadata: {} }, env = {})
       if (table === "app_users") return {
         upsert(values, options) {
           const key = `${options.onConflict}:${values[options.onConflict]}`;
-          const row = { id: `profile-${rows.size + 1}`, balance_tokens: 0, ...rows.get(key), ...values };
-          rows.set(key, row);
-          return { select: () => ({ single: async () => ({ data: row, error: null }) }) };
+          const existing=rows.get(key);
+          const row = { id: `profile-${rows.size + 1}`, balance_tokens: 0, ...existing, ...values };
+          const ignored=Boolean(existing&&options.ignoreDuplicates);
+          if(!ignored)rows.set(key,row);
+          return { select: () => ({ single: async () => ({ data: row, error: null }), maybeSingle: async () => ({data:ignored?null:row,error:null}) }) };
         },
       };
       const filters = [];
@@ -548,6 +550,8 @@ test("repeated profile loads preserve the ID and balance", async () => {
   rows.get("auth_user_id:auth-a").balance_tokens = 37;
   const second = await context.getPlatformAccount(identity);
   assert.equal(first.user.id, second.user.id);
+  assert.equal(first.registration_created, true);
+  assert.equal(second.registration_created, false);
   assert.equal(second.balance_tokens, 37);
   assert.equal(rows.size, 1);
 });
@@ -605,4 +609,23 @@ test("website auth restores a saved session and clears it on sign-out", async ()
   await auth.signOut();
   assert.equal(observed[1], null);
   assert.equal(signedOut, true);
+});
+
+test("VK purchase status is scoped to the verified account and returns no payment details", async()=>{
+  const {context,database}=workerFixture();
+  const checks=[];
+  const paymentId="12345678-9abc-4def-8123-123456789abc";
+  let owner="own-account", status="paid";
+  database.from=table=>{
+    const filters={};
+    const q={select(columns){checks.push([table,columns]);return q;},eq(col,val){filters[col]=val;return q;},
+      async maybeSingle(){checks.push([table,filters]);return {data:table==="app_users"?{id:owner}:filters.user_id==="own-account"&&filters.id===paymentId?{status}:null,error:null};}};
+    return q;
+  };
+  let result=await context.getOwnedAnalyticsPaymentStatus({authUserId:"verified"},paymentId);
+  assert.deepEqual(JSON.parse(JSON.stringify(result)),{status:"paid"});
+  assert.deepEqual(checks,[["app_users","id"],["app_users",{auth_user_id:"verified"}],["token_payments","status"],["token_payments",{id:paymentId,user_id:"own-account"}]]);
+  status="pending";assert.equal((await context.getOwnedAnalyticsPaymentStatus({authUserId:"verified"},paymentId)).status,"pending");
+  owner="different-account";assert.equal((await context.getOwnedAnalyticsPaymentStatus({authUserId:"verified"},paymentId)).status,"unavailable");
+  await assert.rejects(context.getOwnedAnalyticsPaymentStatus({authUserId:"verified"},"invalid"));
 });

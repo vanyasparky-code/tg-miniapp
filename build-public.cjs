@@ -2,7 +2,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const target = "public-site";
 fs.mkdirSync(target, {recursive:true});
-for(const file of ["index.html","policy.html","offer.html","i18n.js","web-auth.js"]){
+for(const file of ["index.html","policy.html","offer.html","i18n.js","web-auth.js","vk-analytics.js"]){
   fs.copyFileSync(file,path.join(target,file));
 }
 fs.cpSync("assets",path.join(target,"assets"),{recursive:true,filter(file){
