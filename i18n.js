@@ -299,6 +299,15 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
 Подтвердите почту|Verify your email|Verifica tu correo
 Код из письма|Code from your email|Código del correo electrónico
 Подтвердите пароль|Repeat password|Repite la contraseña
+Показать пароль|Show password|Mostrar contraseña
+Скрыть пароль|Hide password|Ocultar contraseña
+Код действует 3 минуты с момента отправки.|The code is valid for 3 minutes from when it is sent.|El código es válido durante 3 minutos desde su envío.
+С момента запроса прошло 3 минуты. Запросите новый код.|Three minutes have passed since the request. Request a new code.|Han pasado 3 minutos desde la solicitud. Solicita un nuevo código.
+Если почта ещё не подтверждена, новый код отправлен. Предыдущий код больше не действует.|If your email is not yet verified, a new code was sent. The previous code is no longer valid.|Si tu correo aún no está verificado, se envió un nuevo código. El código anterior ya no es válido.
+Новый код ещё не отправлен. Дождитесь окончания таймера повторной отправки.|A new code has not been sent yet. Wait for the resend timer.|Todavía no se ha enviado un nuevo código. Espera al temporizador de reenvío.
+Новый код пока не отправлен. Дождитесь окончания таймера и попробуйте снова.|A new code has not been sent. Wait for the timer and try again.|Todavía no se ha enviado un nuevo código. Espera al temporizador e inténtalo de nuevo.
+Введите код из последнего письма. Если вы уже зарегистрированы, войдите с паролем.|Enter the code from the latest email. If you already have an account, sign in with your password.|Introduce el código del último correo. Si ya tienes cuenta, inicia sesión con tu contraseña.
+Код неверный или срок действия истёк. Введите код из последнего письма или запросите новый.|The code is incorrect or expired. Enter the code from the latest email or request a new one.|El código es incorrecto o ha caducado. Introduce el del último correo o solicita otro.
 Пароли не совпадают.|Passwords do not match.|Las contraseñas no coinciden.
 Отправляем код. Как только письмо придёт, введите его.|Sending the code. Enter it as soon as the email arrives.|Enviando el código. Introdúcelo cuando recibas el correo.
 Ответ сервера задерживается. Если письмо уже пришло, введите код или запросите новый.|The server response is delayed. If the email has arrived, enter the code or request a new one.|El servidor tarda en responder. Si ya recibiste el correo, introduce el código o solicita otro.
@@ -343,6 +352,8 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
 
   const messages = new Map(entries.map(([ru, en, es]) => [ru, { en, es }]));
   const patterns = [
+    [/^Отправить новый код через (\d+) с$/, n => `Resend code in ${n}s`, n => `Reenviar código en ${n} s`],
+    [/^Осталось примерно (\d+:\d{2})$/, clock => `About ${clock} remaining`, clock => `Quedan unos ${clock}`],
     [/^Добавьте (\d+) (?:фото|фотографии)$/, n => `Add ${n} photo${n === "1" ? "" : "s"}`, n => `Añade ${n} foto${n === "1" ? "" : "s"}`],
     [/^От (\d+) до (\d+) изображений/, (a,b) => `${a}–${b} images`, (a,b) => `De ${a} a ${b} imágenes`],
     [/^До (\d+) изображений, необязательно/, n => `Up to ${n} images (optional)`, n => `Hasta ${n} imágenes (opcional)`],

@@ -14,7 +14,7 @@ const ok = data => ({ error: null, data });
 // Exercise the exact website form/event handlers with a minimal DOM adapter.
 // This does not send an actual email or call a production service.
 function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under_tree', socialBase, providerFetch, online = true } = {}) {
-  let form, message, title, body, open = false, closeCount = 0;
+  let form, message, expiry, title, body, open = false, closeCount = 0;
   let now = 100000;
   let timerId = 0;
   const timers = new Map(), sessions = [];
@@ -30,7 +30,7 @@ function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under
     setTimeout(fn, delay = 0) { const id = ++timerId; timers.set(id, { fn, until: now + delay }); return id; },
     clearTimeout(id) { timers.delete(id); },
     history: { replaceState() {} },
-    document: { getElementById(id) { return id === 'websiteAuthForm' ? form : id === 'websiteAuthMessage' ? message : form?.byId.get(id) || null; } },
+    document: { getElementById(id) { return id === 'websiteAuthForm' ? form : id === 'websiteAuthMessage' ? message : id === 'websiteCodeExpiry' ? expiry : form?.byId.get(id) || null; } },
   });
   vm.runInContext(code, ctx);
   const website = ctx.window.createWebsiteAuth({
@@ -39,20 +39,24 @@ function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under
       title = modal.title; body = modal.body; open = true;
       if (form) form.isConnected = false;
       message = { textContent: '', hidden: false, error: false, classList: { toggle(_class, state) { message.error = state; } } };
+      expiry = body.includes('id="websiteCodeExpiry"') ? {textContent:''} : null;
       const inputs = new Map(), buttons = [], byId = new Map();
       for (const match of body.matchAll(/<input\b([^>]*)>/g)) {
         const name = match[1].match(/\bname="([^"]+)"/)?.[1];
-        if (name) inputs.set(name, { value: '', focus() {} });
+        if (name) inputs.set(name, { value: '', type:match[1].match(/\btype="([^"]+)"/)?.[1], focus() {} });
       }
       for (const match of body.matchAll(/<button\b([^>]*)>/g)) {
         const id = match[1].match(/\bid="([^"]+)"/)?.[1];
         const mode = match[1].match(/\bdata-auth-mode="([^"]+)"/)?.[1];
-        const button = { dataset: { authMode: mode }, disabled: false, hidden: /(?:^|\s)hidden(?:\s|$)/.test(match[1]), handlers: {}, addEventListener(type, cb) { this.handlers[type] = cb; } };
+        const passwordToggle=match[1].match(/\bdata-password-toggle="([^"]+)"/)?.[1];
+        const attrs={};for(const attr of match[1].matchAll(/([\w-]+)="([^"]*)"/g))attrs[attr[1]]=attr[2];
+        const eyeShow={hidden:false},eyeHide={hidden:true};
+        const button = { dataset: { authMode: mode, passwordToggle }, disabled: false, hidden: /(?:^|\s)hidden(?:\s|$)/.test(match[1]), handlers: {}, attrs, setAttribute(name,value){attrs[name]=value;}, querySelector(selector){return selector==='[data-eye-show]'?eyeShow:eyeHide;}, addEventListener(type, cb) { this.handlers[type] = cb; } };
         buttons.push(button); if (id) byId.set(id, button);
       }
       form = { byId, isConnected: true, closest: () => ({ classList: { contains: () => open } }),
         elements: { namedItem: name => inputs.get(name) || null },
-        querySelectorAll: selector => selector === 'button' ? buttons : buttons.filter(b => b.dataset.authMode),
+        querySelectorAll: selector => selector === 'button' ? buttons : selector === '[data-password-toggle]' ? buttons.filter(b=>b.dataset.passwordToggle) : buttons.filter(b => b.dataset.authMode),
         querySelector: selector => byId.get(selector.slice(1)) || null,
       };
     },
@@ -61,7 +65,7 @@ function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under
   });
   return {
     website, sessions, assigned,
-    get title() { return title; }, get body() { return body; }, get message() { return message; },
+    get title() { return title; }, get body() { return body; }, get message() { return message; }, get expiry() { return expiry; },
     get closeCount() { return closeCount; }, get form() { return form; },
     set(name, value) { form.elements.namedItem(name).value = value; },
     async submit() { return form.onsubmit({ preventDefault() {} }); },
@@ -182,7 +186,7 @@ test('invalid, expired and missing-session OTP results never authorize or close 
   assert.equal(calls, 0);
   f.set('otp', '012345'); await f.submit();
   assert.equal(f.message.error, true);
-  assert.match(f.message.textContent, /неверный или истёк/);
+  assert.match(f.message.textContent, /неверный или срок действия истёк/);
   await f.submit();
   assert.equal(f.message.error, true);
   assert.equal(f.sessions.length, 0);
@@ -203,7 +207,7 @@ test('resend uses signup API, locks local cooldown and respects server rate limi
   assert.equal(resends, 1);
   assert.equal(f.resend().disabled, true);
   assert.equal(f.message.error, true);
-  assert.match(f.message.textContent, /Слишком много попыток/);
+  assert.match(f.message.textContent, /Новый код пока не отправлен/);
   await f.resend().onclick(); assert.equal(resends, 1);
 });
 
@@ -274,7 +278,7 @@ test('signup mail template embeds only OTP and translations cover the confirmati
   assert.doesNotMatch(template, /ConfirmationURL|TokenHash|href\s*=/);
   assert.match(template, /lang="en"/); assert.match(template, /lang="es"/);
   const dictionary = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
-  for (const phrase of ['Подтвердите почту', 'Код из письма', 'Подтвердить код', 'Отправить код повторно', 'Повторная отправка через минуту', 'Изменить данные', 'Код неверный или истёк. Проверьте код или запросите новый.']) {
+  for (const phrase of ['Подтвердите почту', 'Код из письма', 'Подтвердить код', 'Отправить код повторно', 'Показать пароль', 'Скрыть пароль', 'Изменить данные', 'Код неверный или срок действия истёк. Введите код из последнего письма или запросите новый.']) {
     const line = dictionary.split('\n').find(row => row.startsWith(phrase + '|'));
     assert.ok(line, `Missing translation: ${phrase}`); assert.equal(line.split('|').length, 3);
   }
@@ -311,4 +315,51 @@ test('Russian is first visit default regardless browser locale; manual saved Eng
     const lang=ctx.window.RedaktopI18n;lang.init({fallback:'ru',onChange(){}});assert.equal(lang.language,['en','es'].includes(saved)?saved:'ru');
     select.value='es';change();assert.equal(lang.language,'es');assert.equal(value,'es');
   }
+});
+
+
+test('each password has an accessible independent eye toggle, starts hidden, and never submits', () => {
+  const f=fixture({});
+  for(const mode of ['sign-in','sign-up','recovery']) {
+    f.website.show(mode);
+    const toggles=f.form.querySelectorAll('[data-password-toggle]');assert.equal(toggles.length,mode==='sign-up'?2:1);
+    for (const toggle of toggles) {
+      const input=f.form.elements.namedItem(toggle.dataset.passwordToggle);assert.equal(input.type,'password');
+      assert.equal(toggle.attrs.type,'button');assert.equal(toggle.attrs['aria-pressed'],'false');assert.ok(toggle.attrs['aria-controls']);
+      toggle.onclick();assert.equal(input.type,'text');assert.equal(toggle.attrs['aria-label'],'Скрыть пароль');assert.equal(toggle.attrs['aria-pressed'],'true');assert.equal(toggle.querySelector('[data-eye-hide]').hidden,false);
+      if(mode==='sign-up'&&toggle.dataset.passwordToggle==='password')assert.equal(f.form.elements.namedItem('passwordConfirmation').type,'password');
+      toggle.onclick();assert.equal(input.type,'password');assert.equal(toggle.attrs['aria-label'],'Показать пароль');assert.equal(toggle.attrs['aria-pressed'],'false');
+    }
+  }
+  f.website.show('sign-up');assert.equal(f.form.elements.namedItem('password').type,'password');
+  f.website.show('confirm','',sampleEmail);assert.equal(f.form.querySelectorAll('[data-password-toggle]').length,0);
+});
+
+test('new explicit registration after cooldown requests a new code, only latest provider token verifies', async () => {
+  let calls=0, currentCode;
+  const f=fixture({signUp:async()=>{calls++;currentCode=calls===1?'111111':'222222';return ok({session:null});},verifyOtp:async({token})=>token===currentCode?ok({session}):{error:{code:'otp_expired'}}});
+  startSignup(f);f.submit();await flush();assert.equal(calls,1);assert.match(f.expiry.textContent,/3:00/);
+  f.switchMode('sign-up');f.set('password',samplePassword);f.set('passwordConfirmation',samplePassword);f.submit();await flush();assert.equal(calls,1);assert.match(f.message.textContent,/Новый код ещё не отправлен/);
+  f.clockAdvance(60000);assert.match(f.expiry.textContent,/2:00/);
+  f.switchMode('sign-up');f.set('password',samplePassword);f.set('passwordConfirmation',samplePassword);f.submit();await flush();assert.equal(calls,2);assert.match(f.message.textContent,/Предыдущий код больше не действует/);assert.match(f.expiry.textContent,/3:00/);
+  f.set('otp','111111');await f.submit();assert.equal(f.closeCount,0);assert.match(f.message.textContent,/срок действия истёк/);
+  f.set('otp','222222');await f.submit();assert.equal(f.closeCount,1);
+});
+
+test('rate-limited resend preserves the prior code window; successful resend rotates and resets timer',async()=>{
+  let currentCode='111111',resends=0;
+  const f=fixture({signUp:async()=>ok({session:null}),resend:async()=>{resends++;if(resends===1)return {error:{code:'over_email_send_rate_limit'}};currentCode='222222';return ok({});},verifyOtp:async({token})=>token===currentCode?ok({session}):{error:{code:'otp_expired'}}});
+  startSignup(f);f.submit();await flush();f.clockAdvance(60000);assert.match(f.expiry.textContent,/2:00/);
+  f.set('otp','111111');await f.resend().onclick();assert.equal(resends,1);assert.equal(currentCode,'111111');assert.match(f.expiry.textContent,/2:00/);assert.match(f.message.textContent,/Новый код пока не отправлен/);
+  f.clockAdvance(60000);assert.match(f.expiry.textContent,/1:00/);
+  await f.resend().onclick();assert.equal(resends,2);assert.equal(currentCode,'222222');assert.match(f.expiry.textContent,/3:00/);assert.match(f.message.textContent,/Предыдущий код больше не действует/);
+  f.set('otp','111111');await f.submit();assert.equal(f.closeCount,0);f.set('otp','222222');await f.submit();assert.equal(f.closeCount,1);
+});
+
+test('3-minute countdown is advisory; no local acceptance or rejection of OTP, server expiry message shown',async()=>{
+  let verifies=0;
+  const f=fixture({signUp:async()=>ok({session:null}),verifyOtp:async()=>{verifies++;return {error:{code:'otp_expired'}};}});
+  startSignup(f);f.submit();await flush();f.clockAdvance(180000);assert.match(f.expiry.textContent,/прошло 3 минуты/);
+  f.set('otp','012345');await f.submit();assert.equal(verifies,1);assert.match(f.message.textContent,/срок действия истёк/);assert.equal(f.closeCount,0);
+  const compose=fs.readFileSync(path.join(root,'deploy/firstvds/auth-email-otp.compose.yml'),'utf8');assert.match(compose,/GOTRUE_MAILER_OTP_EXP: '180'/);
 });

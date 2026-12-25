@@ -7,6 +7,7 @@ services:
         condition: service_healthy
     environment:
       GOTRUE_MAILER_TEMPLATES_CONFIRMATION: 'http://auth-email-templates:8080/confirm-signup.html'
+      GOTRUE_MAILER_OTP_EXP: '180' # Server-enforced expiry for all email OTPs and email auth links.
       GOTRUE_MAILER_SUBJECTS_CONFIRMATION: 'REDAKTOP — код подтверждения / verification code / código'
   auth-email-templates:
     image: caddy:2-alpine
