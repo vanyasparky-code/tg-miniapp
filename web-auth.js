@@ -1,9 +1,18 @@
 (function () {
   window.createWebsiteAuth = function ({ auth, openModal, closeModal, onSession, platformSignOut, telegramSignIn, socialBase, loadProviders = async () => ({}) }) {
-    let mode = "sign-in";
     let revision = 0;
     let session = null;
     let googleEnabled = false;
+    const resendDelayMs = 60_000;
+    const resendAfter = new Map();
+    let resendTimer;
+    const emailKey = value => value.trim().toLowerCase();
+    const nextResend = email => resendAfter.get(emailKey(email)) || 0;
+    function postponeResend(email) {
+      resendAfter.set(emailKey(email), Date.now() + resendDelayMs);
+      // Only a short in-memory cooldown; the Auth server applies the real rate limits.
+      for (const [key, until] of resendAfter) if (until <= Date.now()) resendAfter.delete(key);
+    }
     const socialNames = { yandex: "Яндекс ID", vk: "VK ID" };
     const social = new Set();
     if (socialBase && location.origin === "https://redaktop.pro") {
@@ -26,6 +35,7 @@
     const formTitle = {
       "sign-in": "Войти",
       "sign-up": "Создать аккаунт",
+      confirm: "Подтвердите почту",
       reset: "Сбросить пароль",
       recovery: "Новый пароль",
     };
@@ -36,6 +46,7 @@
       over_email_send_rate_limit: "Слишком много попыток. Попробуйте позже.",
       over_request_rate_limit: "Слишком много попыток. Попробуйте позже.",
       otp_expired: "Ссылка истекла. Запросите новую.",
+      otp_disabled: "Подтверждение кодом временно недоступно.",
       email_address_not_authorized: "Отправка писем пока не настроена. Обратитесь в поддержку.",
       email_address_invalid: "Проверьте адрес электронной почты.",
     };
@@ -56,16 +67,19 @@
     }
 
     function show(nextMode = "sign-in", message = "", email = "") {
-      mode = nextMode;
+      const mode = nextMode;
       revision++;
+      clearTimeout(resendTimer);
+      const confirming = mode === "confirm";
       const needsEmail = mode !== "recovery";
-      const needsPassword = mode !== "reset";
-      const buttonText = mode === "reset" ? "Отправить ссылку" : mode === "recovery" ? "Сохранить пароль" : formTitle[mode];
+      const needsPassword = !["reset", "confirm"].includes(mode);
+      const buttonText = confirming ? "Подтвердить код" : mode === "reset" ? "Отправить ссылку" : mode === "recovery" ? "Сохранить пароль" : formTitle[mode];
       openModal({
         title: formTitle[mode],
         body: `
           <form id="websiteAuthForm" class="auth-form">
-            ${needsEmail ? '<label><span>Электронная почта</span><input class="input" type="email" name="email" autocomplete="email" required></label>' : ""}
+            ${needsEmail ? `<label><span>Электронная почта</span><input class="input" type="email" name="email" autocomplete="email" ${confirming ? "readonly" : ""} required></label>` : ""}
+            ${confirming ? '<label><span>Код из письма</span><input class="input" type="text" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" minlength="6" maxlength="10" required></label>' : ""}
             ${needsPassword ? `<label><span>${mode === "recovery" ? "Новый пароль" : "Пароль"}</span><input class="input" type="password" name="password" autocomplete="${mode === "sign-in" ? "current-password" : "new-password"}" ${mode === "sign-in" ? "" : 'minlength="8"'} required></label>` : ""}
             <p class="auth-message" id="websiteAuthMessage" role="status" hidden></p>
             <button type="submit" class="button primary full">${buttonText}</button>
@@ -75,7 +89,8 @@
             ${mode === "sign-in" || mode === "sign-up" ? `<button type="button" class="button secondary full" id="websiteGoogleLogin" ${googleEnabled ? "" : "hidden"}><i data-lucide="globe"></i>Продолжить с Google</button>` : ""}
             <div class="auth-links">
               ${mode === "sign-in" ? '<button type="button" data-auth-mode="sign-up">Создать аккаунт</button><button type="button" data-auth-mode="reset">Забыли пароль?</button><button type="button" id="websiteTelegramLogin">Войти через Telegram</button>' : ""}
-              ${mode === "sign-up" || mode === "reset" ? '<button type="button" data-auth-mode="sign-in">Вернуться ко входу</button>' : ""}
+              ${confirming ? '<button type="button" id="websiteResendCode">Отправить код повторно</button><button type="button" data-auth-mode="sign-up">Изменить почту</button>' : ""}
+              ${mode === "sign-up" || mode === "reset" || confirming ? '<button type="button" data-auth-mode="sign-in">Вернуться ко входу</button>' : ""}
             </div>
           </form>`,
       });
@@ -92,18 +107,50 @@
       report(message);
       const current = revision;
       const isCurrent = () => current === revision && form.isConnected && form.closest(".modal-backdrop")?.classList.contains("open");
+      let busy = false;
+      const resendButton = form.querySelector("#websiteResendCode");
+      function refreshResend() {
+        if (!resendButton || !isCurrent()) return;
+        clearTimeout(resendTimer);
+        const wait = nextResend(email) - Date.now();
+        resendButton.disabled = busy || wait > 0;
+        resendButton.textContent = wait > 0 ? "Повторная отправка через минуту" : "Отправить код повторно";
+        if (wait > 0) resendTimer = setTimeout(refreshResend, wait);
+      }
       const run = async (action, fallback) => {
+        if (busy || !isCurrent()) return;
+        busy = true;
         const buttons = [...form.querySelectorAll("button")];
         buttons.forEach(button => { button.disabled = true; });
         report("");
         try {
           await action();
         } catch (error) {
-          if (isCurrent()) report(errors[error.code] || fallback, true);
+          if (isCurrent()) {
+            const message = confirming && error.code === "otp_expired"
+              ? "Код неверный или истёк. Проверьте код или запросите новый."
+              : errors[error.code] || fallback;
+            report(message, true);
+          }
         } finally {
+          busy = false;
           buttons.forEach(button => { button.disabled = false; });
+          refreshResend();
         }
       };
+      if (resendButton) {
+        refreshResend();
+        resendButton.onclick = () => {
+          if (nextResend(email) > Date.now()) return;
+          return run(async () => {
+            postponeResend(email);
+            const { error } = await auth.resend({ type: "signup", email, options: { emailRedirectTo: callbackUrl() } });
+            if (error) throw error;
+            if (isCurrent()) report("Если почта ещё не подтверждена, мы отправили новый код.");
+          }, "Не удалось отправить код. Попробуйте ещё раз позже.");
+        };
+        form.elements.namedItem("otp")?.focus();
+      }
 
       form.querySelectorAll("[data-auth-mode]").forEach(button => {
         button.onclick = () => show(button.dataset.authMode, "", emailInput?.value || "");
@@ -117,24 +164,41 @@
       form.onsubmit = event => {
         event.preventDefault();
         const credentials = { email: emailInput?.value.trim(), password: form.elements.namedItem("password")?.value };
-        run(async () => {
+        const token = form.elements.namedItem("otp")?.value.trim();
+        return run(async () => {
           let result;
-          if (mode === "sign-in") result = await auth.signInWithPassword(credentials);
-          if (mode === "sign-up") result = await auth.signUp({ ...credentials, options: { emailRedirectTo: callbackUrl() } });
-          if (mode === "reset") result = await auth.resetPasswordForEmail(credentials.email, { redirectTo: callbackUrl(true) });
-          if (mode === "recovery") result = await auth.updateUser({ password: credentials.password });
-          if (result.error) throw result.error;
+          if (nextMode === "sign-in") result = await auth.signInWithPassword(credentials);
+          if (nextMode === "sign-up") {
+            result = await auth.signUp({ ...credentials, options: { emailRedirectTo: callbackUrl() } });
+            if (!result.error && !result.data?.session) postponeResend(credentials.email);
+          }
+          if (nextMode === "confirm") {
+            if (!/^[0-9]{6,10}$/.test(token || "")) throw Object.assign(new Error("Invalid code format"), { code: "otp_expired" });
+            // GoTrue verifies the delivered OTP and returns its real session; no URL/PKCE exchange needed.
+            result = await auth.verifyOtp({ email, token, type: "email" });
+            if (!result.error && !result.data?.session) throw new Error("Missing verified session");
+          }
+          if (nextMode === "reset") result = await auth.resetPasswordForEmail(credentials.email, { redirectTo: callbackUrl(true) });
+          if (nextMode === "recovery") result = await auth.updateUser({ password: credentials.password });
           if (!isCurrent()) return;
-          if (mode === "reset") show("sign-in", "Если аккаунт существует, мы отправили ссылку на почту.", credentials.email);
-          else if (mode === "sign-up" && !result.data.session) show("sign-in", "Подтвердите регистрацию по ссылке из письма.", credentials.email);
-          else if (mode === "recovery") {
+          if (result.error) {
+            if (nextMode === "sign-in" && result.error.code === "email_not_confirmed") {
+              show("confirm", "Введите код из письма или запросите новый.", credentials.email);
+              return;
+            }
+            throw result.error;
+          }
+          if (nextMode === "reset") show("sign-in", "Если аккаунт существует, мы отправили ссылку на почту.", credentials.email);
+          else if (nextMode === "sign-up" && !result.data?.session) show("confirm", "Введите код из письма. Если вы уже зарегистрированы, войдите с паролем.", credentials.email);
+          else if (nextMode === "recovery") {
             const { error } = await auth.signOut({ scope: "local" });
             if (error) throw error;
             await updateSession(null);
             show("sign-in", "Пароль обновлён. Войдите с новым паролем.");
           } else {
             if (result.data?.session) await updateSession(result.data.session);
-            closeModal();
+            if (nextMode === "confirm") resendAfter.delete(emailKey(email));
+            if (isCurrent()) closeModal();
           }
         }, "Не удалось выполнить запрос. Попробуйте ещё раз.");
       };

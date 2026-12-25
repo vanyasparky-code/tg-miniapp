@@ -292,6 +292,18 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
 Не удалось выйти. Попробуйте ещё раз.|Could not sign out. Try again.|No se pudo cerrar sesión. Inténtalo de nuevo.
 Не удалось загрузить аккаунт|Could not load your account|No se pudo cargar tu cuenta
 Создать аккаунт|Create account|Crear cuenta
+Подтвердите почту|Verify your email|Verifica tu correo
+Код из письма|Code from your email|Código del correo electrónico
+Подтвердить код|Verify code|Verificar código
+Отправить код повторно|Resend code|Reenviar código
+Повторная отправка через минуту|Resend available in a minute|Puedes reenviar en un minuto
+Изменить почту|Change email|Cambiar correo
+Введите код из письма. Если вы уже зарегистрированы, войдите с паролем.|Enter the code from your email. If you already have an account, sign in with your password.|Introduce el código de tu correo. Si ya tienes una cuenta, inicia sesión con tu contraseña.
+Введите код из письма или запросите новый.|Enter the code from your email or request a new one.|Introduce el código de tu correo o solicita otro.
+Код неверный или истёк. Проверьте код или запросите новый.|Incorrect or expired code. Check it or request a new one.|Código incorrecto o caducado. Compruébalo o solicita otro.
+Подтверждение кодом временно недоступно.|Code verification is temporarily unavailable.|La verificación por código no está disponible temporalmente.
+Если почта ещё не подтверждена, мы отправили новый код.|If your email is not yet verified, we sent a new code.|Si aún no has verificado tu correo, te hemos enviado un nuevo código.
+Не удалось отправить код. Попробуйте ещё раз позже.|Could not send the code. Try again later.|No se pudo enviar el código. Inténtalo más tarde.
 Сбросить пароль|Reset password|Restablecer contraseña
 Новый пароль|New password|Nueva contraseña
 Электронная почта|Email address|Correo electrónico

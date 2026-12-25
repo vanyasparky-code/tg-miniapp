@@ -1,0 +1,24 @@
+# Overlay for the existing /opt/redaktop/stack Compose project.
+# Mount the adjacent auth-templates directory; no host ports or credentials.
+services:
+  auth:
+    depends_on:
+      auth-email-templates:
+        condition: service_healthy
+    environment:
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: 'http://auth-email-templates:8080/confirm-signup.html'
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: 'REDAKTOP — код подтверждения / verification code / código'
+  auth-email-templates:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: ['caddy', 'file-server', '--root', '/templates', '--listen', ':8080']
+    volumes:
+      - ./auth-templates:/templates:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8080/confirm-signup.html']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 96m
+    security_opt:
+      - no-new-privileges:true

@@ -1,0 +1,198 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { createClient } = require('@supabase/supabase-js');
+const root = path.join(__dirname, '..');
+const code = fs.readFileSync(path.join(root, 'web-auth.js'), 'utf8');
+const sampleEmail = 'new-user@example.invalid';
+const samplePassword = 'Unit-test-password';
+const session = { user: { id: 'auth-user-id', email: sampleEmail }, access_token: 'mock-access-token', refresh_token: 'mock-refresh-token', expires_in: 3600, token_type: 'bearer' };
+const ok = data => ({ error: null, data });
+
+// Exercise the exact website form/event handlers with a minimal DOM adapter.
+// This does not send an actual email or call a production service.
+function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under_tree' } = {}) {
+  let form, message, title, body, open = false, closeCount = 0;
+  let now = 100000;
+  let timerId = 0;
+  const timers = new Map(), sessions = [];
+  const loc = new URL(initialUrl);
+  function clockAdvance(ms) {
+    now += ms;
+    for (const [id, timer] of [...timers]) if (timer.until <= now) { timers.delete(id); timer.fn(); }
+  }
+  const ctx = vm.createContext({
+    window: {}, location: loc, URL, URLSearchParams, Date: { now: () => now },
+    setTimeout(fn, delay = 0) { const id = ++timerId; timers.set(id, { fn, until: now + delay }); return id; },
+    clearTimeout(id) { timers.delete(id); },
+    history: { replaceState() {} },
+    document: { getElementById(id) { return id === 'websiteAuthForm' ? form : id === 'websiteAuthMessage' ? message : form?.byId.get(id) || null; } },
+  });
+  vm.runInContext(code, ctx);
+  const website = ctx.window.createWebsiteAuth({
+    auth,
+    openModal(modal) {
+      title = modal.title; body = modal.body; open = true;
+      if (form) form.isConnected = false;
+      message = { textContent: '', hidden: false, error: false, classList: { toggle(_class, state) { message.error = state; } } };
+      const inputs = new Map(), buttons = [], byId = new Map();
+      for (const match of body.matchAll(/<input\b([^>]*)>/g)) {
+        const name = match[1].match(/\bname="([^"]+)"/)?.[1];
+        if (name) inputs.set(name, { value: '', focus() {} });
+      }
+      for (const match of body.matchAll(/<button\b([^>]*)>/g)) {
+        const id = match[1].match(/\bid="([^"]+)"/)?.[1];
+        const mode = match[1].match(/\bdata-auth-mode="([^"]+)"/)?.[1];
+        const button = { dataset: { authMode: mode }, disabled: false, addEventListener() {} };
+        buttons.push(button); if (id) byId.set(id, button);
+      }
+      form = { byId, isConnected: true, closest: () => ({ classList: { contains: () => open } }),
+        elements: { namedItem: name => inputs.get(name) || null },
+        querySelectorAll: selector => selector === 'button' ? buttons : buttons.filter(b => b.dataset.authMode),
+        querySelector: selector => byId.get(selector.slice(1)) || null,
+      };
+    },
+    closeModal() { closeCount++; open = false; },
+    onSession(next) { sessions.push(next); }, platformSignOut() {},
+  });
+  return {
+    website, sessions,
+    get title() { return title; }, get body() { return body; }, get message() { return message; },
+    get closeCount() { return closeCount; }, get form() { return form; },
+    set(name, value) { form.elements.namedItem(name).value = value; },
+    async submit() { return form.onsubmit({ preventDefault() {} }); },
+    resend() { return form.byId.get('websiteResendCode'); },
+    switchMode(mode) { form.querySelectorAll('[data-auth-mode]').find(b => b.dataset.authMode === mode).onclick(); },
+    clockAdvance,
+  };
+}
+function startSignup(f) { f.website.show('sign-up'); f.set('email', sampleEmail); f.set('password', samplePassword); }
+
+const asPlain = value => JSON.parse(JSON.stringify(value));
+
+test('signup shows an OTP input; verification uses same email and actual returned session', async () => {
+  const requests = [];
+  const f = fixture({
+    signUp: async payload => { requests.push(asPlain(payload)); return ok({ session: null }); },
+    verifyOtp: async payload => { requests.push(asPlain(payload)); return ok({ session }); },
+  });
+  startSignup(f); await f.submit();
+  assert.equal(f.title, 'Подтвердите почту');
+  assert.match(f.body, /autocomplete="one-time-code"/);
+  assert.match(f.body, /name="email" autocomplete="email" readonly/);
+  assert.doesNotMatch(f.body, /name="password"/);
+  assert.equal(f.form.elements.namedItem('email').value, sampleEmail);
+  assert.equal(f.sessions.length, 0, 'signup alone cannot authenticate');
+  f.set('otp', '012345'); await f.submit();
+  assert.deepEqual(requests, [
+    { email: sampleEmail, password: samplePassword, options: { emailRedirectTo: 'https://redaktop.pro/?template=gift_under_tree' } },
+    { email: sampleEmail, token: '012345', type: 'email' },
+  ]);
+  assert.equal(f.sessions[0], session);
+  assert.equal(f.closeCount, 1);
+});
+
+test('invalid, expired and missing-session OTP results never authorize or close the form', async () => {
+  let calls = 0;
+  const f = fixture({
+    signUp: async () => ok({ session: null }),
+    verifyOtp: async () => ++calls === 1 ? { data: null, error: { code: 'otp_expired' } } : ok({ session: null }),
+  });
+  startSignup(f); await f.submit();
+  f.set('otp', 'x'); await f.submit();
+  assert.equal(calls, 0);
+  f.set('otp', '012345'); await f.submit();
+  assert.equal(f.message.error, true);
+  assert.match(f.message.textContent, /неверный или истёк/);
+  await f.submit();
+  assert.equal(f.message.error, true);
+  assert.equal(f.sessions.length, 0);
+  assert.equal(f.closeCount, 0);
+});
+
+test('resend uses signup API, locks local cooldown and respects server rate limits', async () => {
+  let resends = 0;
+  const f = fixture({
+    signUp: async () => ok({ session: null }),
+    resend: async payload => { resends++; assert.deepEqual(asPlain(payload), { type: 'signup', email: sampleEmail, options: { emailRedirectTo: 'https://redaktop.pro/?template=gift_under_tree' } }); return { error: { code: 'over_email_send_rate_limit' } }; },
+  });
+  startSignup(f); await f.submit();
+  assert.equal(f.resend().disabled, true);
+  await f.resend().onclick(); assert.equal(resends, 0);
+  f.clockAdvance(60000); assert.equal(f.resend().disabled, false);
+  await f.resend().onclick();
+  assert.equal(resends, 1);
+  assert.equal(f.resend().disabled, true);
+  assert.equal(f.message.error, true);
+  assert.match(f.message.textContent, /Слишком много попыток/);
+  await f.resend().onclick(); assert.equal(resends, 1);
+});
+
+test('existing unconfirmed account can request a new signup code; existing confirmed login still uses password', async () => {
+  let resends = 0, signIns = 0;
+  const f = fixture({
+    signInWithPassword: async () => ++signIns === 1 ? { data: null, error: { code: 'email_not_confirmed' } } : ok({ session }),
+    resend: async () => { resends++; return ok({}); },
+  });
+  f.website.show(); f.set('email', sampleEmail); f.set('password', samplePassword); await f.submit();
+  assert.equal(f.title, 'Подтвердите почту');
+  assert.equal(f.resend().disabled, false);
+  await f.resend().onclick(); assert.equal(resends, 1);
+  f.switchMode('sign-in'); f.set('password', samplePassword); await f.submit();
+  assert.equal(f.sessions[0].user.id, session.user.id); assert.equal(f.closeCount, 1);
+});
+
+test('stale signup completion cannot replace a different open form', async () => {
+  let finish;
+  const f = fixture({ signUp: () => new Promise(resolve => { finish = resolve; }) });
+  startSignup(f); const pending = f.submit();
+  f.website.show('sign-in'); finish(ok({ session: null })); await pending;
+  assert.equal(f.title, 'Войти'); assert.equal(f.closeCount, 0);
+});
+
+test('legacy password recovery still sends a callback URL and does not add OTP signup fields', async () => {
+  let requested;
+  const f = fixture({ resetPasswordForEmail: async (email, options) => { requested = {email, ...options}; return ok({}); } });
+  f.website.show('reset'); f.set('email', sampleEmail); await f.submit();
+  assert.deepEqual(asPlain(requested), { email: sampleEmail, redirectTo: 'https://redaktop.pro/?auth=recovery&template=gift_under_tree' });
+  assert.equal(f.title, 'Войти'); assert.equal(f.sessions.length, 0);
+});
+
+test('real Supabase SDK posts signup and numeric verify without PKCE callback, saves returned session', async () => {
+  const requests = [], store = new Map();
+  const auth = createClient('https://auth-test.example.invalid', 'unit-test-key', {
+    auth: { autoRefreshToken: false, detectSessionInUrl: false, flowType: 'pkce', storage: { getItem: key => store.get(key) || null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) } },
+    global: { fetch: async (input, config) => {
+      const url = new URL(input);
+      requests.push({ path: url.pathname, data: JSON.parse(config.body || '{}') });
+      const data = url.pathname.endsWith('/signup') ? session.user : url.pathname.endsWith('/verify') ? session : null;
+      assert.ok(data, `Unexpected request ${url.pathname}`);
+      return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    } },
+  }).auth;
+  const f = fixture(auth);
+  startSignup(f); await f.submit(); assert.equal(f.title, 'Подтвердите почту');
+  f.set('otp', '012345'); await f.submit();
+  assert.equal(f.closeCount, 1);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].path, '/auth/v1/signup');
+  assert.equal(requests[0].data.email, sampleEmail);
+  assert.equal(requests[0].data.password, samplePassword);
+  assert.equal(requests[1].path, '/auth/v1/verify');
+  assert.deepEqual(requests[1].data, { email: sampleEmail, token: '012345', type: 'email', gotrue_meta_security: {} });
+  assert.equal((await auth.getSession()).data.session.user.id, session.user.id);
+});
+
+test('signup mail template embeds only OTP and translations cover the confirmation UI', () => {
+  const template = fs.readFileSync(path.join(root, 'deploy/firstvds/auth-templates/confirm-signup.html'), 'utf8');
+  assert.equal(template.match(/{{\s*\.Token\s*}}/g)?.length, 1);
+  assert.doesNotMatch(template, /ConfirmationURL|TokenHash|href\s*=/);
+  assert.match(template, /lang="en"/); assert.match(template, /lang="es"/);
+  const dictionary = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
+  for (const phrase of ['Подтвердите почту', 'Код из письма', 'Подтвердить код', 'Отправить код повторно', 'Повторная отправка через минуту', 'Изменить почту', 'Код неверный или истёк. Проверьте код или запросите новый.']) {
+    const line = dictionary.split('\n').find(row => row.startsWith(phrase + '|'));
+    assert.ok(line, `Missing translation: ${phrase}`); assert.equal(line.split('|').length, 3);
+  }
+});
