@@ -117,41 +117,55 @@
         }
       } finally { polling=false; }
     }
-    let container, button, panel, title, copy, accept, decline, policy, close;
+    let container, panel, title, copy, accept, decline, policy, close, returnFocus;
+    let settingsLinks = [], explicitOpen = false;
+    const decided = () => ["yes","no"].includes(get(CONSENT));
+    function hidePanel() {
+      open=false;explicitOpen=false;render();
+      const target=returnFocus;returnFocus=null;
+      try{target?.focus?.({preventScroll:true});}catch{}
+    }
+    function openSettings(trigger) {
+      if(!enabled)return;
+      ui();if(!container)return;
+      returnFocus=trigger||doc.activeElement;explicitOpen=true;open=true;render();panel.focus?.({preventScroll:true});
+    }
     function ui() {
       if (!enabled || container) return;
       container=doc.createElement("aside"); container.className="vk-consent";
-      button=doc.createElement("button"); button.type="button"; button.className="vk-consent-settings";
-      panel=doc.createElement("section"); panel.className="vk-consent-panel"; panel.setAttribute("role","region");
+      panel=doc.createElement("section"); panel.className="vk-consent-panel";panel.id="redaktopVkConsentPanel";panel.tabIndex=-1;panel.setAttribute("role","region");
       title=doc.createElement("strong"); copy=doc.createElement("p"); policy=doc.createElement("a"); policy.href="/policy.html"; policy.target="_blank"; policy.rel="noopener noreferrer";
       const actions=doc.createElement("div"); actions.className="vk-consent-actions";
       accept=doc.createElement("button"); accept.type="button"; accept.className="vk-consent-primary";
       decline=doc.createElement("button"); decline.type="button";
       close=doc.createElement("button"); close.type="button";
-      actions.append(accept,decline,close); panel.append(title,copy,policy,actions); container.append(button,panel); doc.body.appendChild(container);
-      open=get(CONSENT)!=="yes"&&get(CONSENT)!=="no";
-      button.onclick=()=>{open=!open;render();};
-      close.onclick=()=>{open=false;render();};
-      accept.onclick=()=>{ if (put(CONSENT,"yes")) { open=false;render();start();flushRegistration();void poll(); } };
-      decline.onclick=()=>{ const wasStarted=started; del(PENDING);del(REG);if(!put(CONSENT,"no")){del(CONSENT);}open=false;render();if(wasStarted)win.location.reload(); };
+      actions.append(accept,decline,close); panel.append(title,copy,policy,actions); container.append(panel); doc.body.appendChild(container);
+      settingsLinks=[...(doc.querySelectorAll?.("[data-vk-consent-settings]")||[])];
+      for(const link of settingsLinks){link.hidden=false;link.setAttribute("aria-controls",panel.id);link.addEventListener?.("click",()=>openSettings(link));}
+      open=!decided();
+      close.onclick=hidePanel;
+      panel.addEventListener?.("keydown",event=>{if(event.key==="Escape"&&decided()){event.preventDefault();event.stopPropagation();hidePanel();}});
+      accept.onclick=()=>{ if (put(CONSENT,"yes")) { hidePanel();start();flushRegistration();void poll(); } };
+      decline.onclick=()=>{ const wasStarted=started; del(PENDING);del(REG);if(!put(CONSENT,"no")){del(CONSENT);}hidePanel();if(wasStarted)win.location.reload(); };
       render();
     }
     function render() {
       if (!container) return;
       const t=strings[doc.documentElement.lang]||strings.en;
-      button.textContent=t[4];title.textContent=t[0];copy.textContent=t[1];policy.textContent=t[5];accept.textContent=t[2]; decline.textContent=consent()?t[6]:t[3];close.textContent=t[7];
-      panel.hidden=!open;button.hidden=open;accept.hidden=consent();close.hidden=get(CONSENT)!=="yes"&&get(CONSENT)!=="no";panel.setAttribute("aria-label",t[0]);
+      title.textContent=t[0];copy.textContent=t[1];policy.textContent=t[5];accept.textContent=t[2]; decline.textContent=consent()?t[6]:t[3];close.textContent=t[7];
+      container.hidden=!open;panel.hidden=!open;accept.hidden=consent();close.hidden=!decided();panel.setAttribute("aria-label",t[0]);
+      for(const link of settingsLinks)link.setAttribute("aria-expanded",String(open));
     }
     function init() {
       if (!enabled || running) return;
       running=true;ui();
-      win.addEventListener("storage",e=>{if(e.key===CONSENT){if(!consent()){del(PENDING);del(REG);if(started)win.location.reload();}else{start();flushRegistration();void poll();}render();}});
+      win.addEventListener("storage",e=>{if(e.key===CONSENT){if(!consent()){del(PENDING);del(REG);if(started)win.location.reload();}else{start();flushRegistration();void poll();}if(!explicitOpen)open=!decided();render();}});
       doc.addEventListener("visibilitychange",()=>{ if(!doc.hidden){start();flushRegistration();void poll();} });
       win.setInterval(()=>{if(!doc.hidden)void poll();},30000);
     }
     function markReady(){ ready=true;start();flushRegistration();void poll(); }
     const isolate = fn => (...args) => { try { const result=fn(...args); if(result?.catch)return result.catch(()=>{}); return result; } catch {} };
-    return {init:isolate(init),markReady:isolate(markReady),recordRegistration:isolate(recordRegistration),recordCheckout:isolate(recordCheckout),poll:isolate(poll),render:isolate(render)};
+    return {init:isolate(init),markReady:isolate(markReady),recordRegistration:isolate(recordRegistration),recordCheckout:isolate(recordCheckout),poll:isolate(poll),render:isolate(render),openSettings:isolate(openSettings)};
   }
   return {createTracker,safeAddress,safeReferrer,ID};
 });

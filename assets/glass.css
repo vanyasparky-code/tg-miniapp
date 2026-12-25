@@ -210,3 +210,22 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 #customVideoTitle,.custom-layout .field{min-width:0;overflow-wrap:anywhere}
 .upload-zone.upload-drag{border-color:var(--red-bright);background:#e5445026;outline:2px solid #ff657066;outline-offset:2px}
 @media(max-width:620px){#refBox{flex-basis:100%;padding:12px 14px}#refGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* A mobile-only profile shortcut, next to language selection. Desktop header and bottom navigation remain unchanged. */
+.topbar>.mobile-profile{display:none}
+@media(max-width:860px){
+  .topbar>.mobile-profile{display:grid;flex:0 0 38px;width:38px;height:38px}
+  .topbar>.topbar-auth{display:none!important}
+  .topbar>.mobile-profile svg{width:20px;height:20px}
+  .topbar>.mobile-profile:focus-visible{outline:2px solid var(--red-bright);outline-offset:2px}
+}
+@media(max-width:380px){
+  .topbar>.mobile-profile{flex-basis:36px;width:36px;height:38px}
+  .topbar>.mobile-brand{min-width:0;flex:0 1 auto}
+  .topbar>.mobile-brand .brand-logo{max-width:min(20vw,60px)}
+  .topbar>.mobile-balance{min-width:0;max-width:78px;padding:0 6px;gap:4px;font-size:12px}
+  .topbar>.mobile-balance [data-balance]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .topbar>.language-control select{width:68px}
+  .topbar>.topbar-back{width:36px;padding:0;flex:none}
+  .topbar>.fullscreen-toggle{width:32px;min-width:32px}
+}

@@ -5,14 +5,15 @@ const payment="12345678-9abc-4def-8123-123456789abc";
 function fixture({href="https://redaktop.pro/?template=gift_under_tree&rb_clickid=click_ABC",telegram=false,auth=true,values=new Map()}={}) {
   const listeners={}, scripts=[];
   const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
-  const element=()=>({children:[],append(...children){this.children.push(...children)},appendChild(child){this.children.push(child);if(child.src)scripts.push(child)},setAttribute(){}});
-  const doc={referrer:"https://source.example/path?secret=hidden#token",documentElement:{lang:"ru"},head:element(),body:element(),createElement:element,hidden:false,addEventListener:(k,fn)=>listeners[k]=fn};
+  const element=()=>({children:[],hidden:false,attrs:{},events:{},focused:0,append(...children){this.children.push(...children)},appendChild(child){this.children.push(child);if(child.src)scripts.push(child)},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,fn){this.events[k]=fn},focus(){this.focused++}});
+  const settings=[element(),element()];settings.forEach(e=>e.hidden=true);
+  const doc={referrer:"https://source.example/path?secret=hidden#token",documentElement:{lang:"ru"},head:element(),body:element(),createElement:element,hidden:false,querySelectorAll:selector=>selector==="[data-vk-consent-settings]"?settings:[],addEventListener:(k,fn)=>listeners[k]=fn};
   let reloads=0, status="pending", requests=[];
   const win={location:{href,reload(){reloads++}},navigator:{locks:{request:async(_,fn)=>fn()}},addEventListener:(k,fn)=>listeners[k]=fn,setInterval(){}};
   const tracker=createTracker({win,doc,storage,telegram,isAuthenticated:()=>auth,apiRequest:async(path,options)=>{requests.push([path,options]);return {status};},now:()=>1700000000000});
   tracker.init();
-  const panel=()=>doc.body.children[0]?.children[1], actions=()=>panel().children[3].children;
-  return {tracker,win,doc,storage,scripts,requests,accept:()=>actions()[0].onclick(),decline:()=>actions()[1].onclick(),setStatus:s=>status=s,reloads:()=>reloads};
+  const container=()=>doc.body.children[0],panel=()=>container()?.children[0],actions=()=>panel().children[3].children;
+  return {tracker,win,doc,storage,scripts,requests,settings,container,panel,actions,accept:()=>actions()[0].onclick(),decline:()=>actions()[1].onclick(),close:()=>actions()[2].onclick(),open:i=>settings[i].events.click(),storageEvent:()=>listeners.storage({key:"redaktop_vk_analytics_v1"}),setStatus:s=>status=s,reloads:()=>reloads};
 }
 test("allowlisted page URL and referrer never include auth token, arbitrary query or referrer path",()=>{
   assert.equal(safeAddress("https://redaktop.pro/?template=gift_under_tree&utm_content=some_value&rb_clickid=click123"),"https://redaktop.pro/?template=gift_under_tree&rb_clickid=click123");
@@ -75,4 +76,34 @@ test("pending checkout survives clean reload and auth restoration; one paid even
   const reload=fixture({values,auth:true});reload.setStatus("paid");reload.tracker.markReady();await new Promise(r=>setImmediate(r));
   assert.equal(reload.win._tmr.filter(e=>e.goal==="purchase").length,0);
   assert.equal(reload.requests.length,0);
+});
+
+
+test("consent decision hides entire floating region; guests can reopen from public footer/profile and withdraw",()=>{
+  const f=fixture({auth:false});
+  assert.equal(f.container().hidden,false);assert.equal(f.panel().hidden,false);
+  assert.equal(f.container().children.length,1,"consent panel only, no floating settings button");
+  assert.ok(f.settings.every(link=>!link.hidden&&link.attrs['aria-controls']===f.panel().id));
+  f.accept();f.tracker.markReady();assert.equal(f.container().hidden,true);assert.equal(f.panel().hidden,true);
+  assert.ok(f.settings.every(link=>!link.hidden&&link.attrs['aria-expanded']==='false'));
+  f.open(0);assert.equal(f.panel().hidden,false);assert.equal(f.panel().focused,1);assert.equal(f.settings[0].attrs['aria-expanded'],'true');
+  assert.equal(f.actions()[0].hidden,true,"accepted user has withdraw option rather than duplicate accept");
+  f.close();assert.equal(f.container().hidden,true);assert.equal(f.settings[0].focused,1);
+  f.open(1);f.decline();assert.equal(f.storage.getItem('redaktop_vk_analytics_v1'),'no');assert.equal(f.reloads(),1);assert.equal(f.container().hidden,true);assert.equal(f.settings[1].focused,1);
+});
+test("saved yes/no decisions have no floating region on load; either preference can be changed explicitly without auth",()=>{
+  const key='redaktop_vk_analytics_v1';
+  for(const decision of ['yes','no']){
+    const f=fixture({auth:false,values:new Map([[key,decision]])});f.tracker.markReady();
+    assert.equal(f.container().hidden,true);assert.ok(f.settings.every(link=>!link.hidden));
+    assert.equal(f.scripts.length,decision==='yes'?1:0);
+    f.open(1);assert.equal(f.container().hidden,false);
+    if(decision==='yes')f.decline();else f.accept();
+    assert.equal(f.storage.getItem(key),decision==='yes'?'no':'yes');assert.equal(f.container().hidden,true);
+  }
+  const tg=fixture({telegram:true});assert.equal(tg.container(),undefined);assert.ok(tg.settings.every(link=>link.hidden));
+});
+test("initial decline hides prompt and cross-tab decision closes non-explicit prompt without starting tracking",()=>{
+  const f=fixture();f.decline();f.tracker.markReady();assert.equal(f.container().hidden,true);assert.equal(f.scripts.length,0);
+  const crossTab=fixture();crossTab.storage.setItem('redaktop_vk_analytics_v1','no');crossTab.storageEvent();crossTab.tracker.markReady();assert.equal(crossTab.container().hidden,true);assert.equal(crossTab.scripts.length,0);
 });

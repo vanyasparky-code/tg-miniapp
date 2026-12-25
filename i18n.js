@@ -42,6 +42,9 @@
 Создать|Create|Crear
 История|History|Historial
 Профиль|Profile|Perfil
+Настройки аналитики|Analytics settings|Ajustes de análisis
+Политика конфиденциальности|Privacy policy|Política de privacidad
+Конфиденциальность|Privacy|Privacidad
 Веб-версия|Web version|Versión web
 Открыть Redaktop ai в браузере|Open REDAKTOP in the browser|Abrir REDAKTOP en el navegador
 Назад|Back|Atrás
