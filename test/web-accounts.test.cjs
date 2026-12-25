@@ -181,6 +181,7 @@ test("custom checkout HTTP body reaches server pricing without allowing price ov
     const result=await request({...base,tokens});
     assert.equal(result.status,200);
     assert.equal(row.tokens,tokens);assert.equal(row.amount_rub,tokens*2.5);
+    assert.equal(row.checkout_source,"web");
     const q=new URL(result.body.payment_url).searchParams;
     assert.equal(q.get("IsTest"),"1");
     assert.equal(JSON.parse(decodeURIComponent(q.get("Receipt"))).items[0].sum,tokens*2.5);
@@ -191,11 +192,13 @@ test("custom checkout HTTP body reaches server pricing without allowing price ov
   // Both verified Mini App and browser bearer checkouts use the proven
   // provider-default return configuration; injected destinations are ignored.
   context.writeIdentity=async()=>({id:"telegram-user"});
-  const mini=await request({...base,tokens:1,init_data:"signed-telegram-fixture"});
+  const mini=await request({...base,tokens:1,init_data:"signed-telegram-fixture",checkout_source:"web"});
+  assert.equal(row.checkout_source,"telegram");
   const miniQuery=new URL(mini.body.payment_url).searchParams;
   assert.equal(miniQuery.has("SuccessUrl2"),false);
   assert.equal(miniQuery.has("FailUrl2"),false);
-  const webTelegram=await request({...base,tokens:1,return_url:"https://untrusted.invalid/",success_url:"https://untrusted.invalid/"});
+  const webTelegram=await request({...base,tokens:1,checkout_source:"telegram",return_url:"https://untrusted.invalid/",success_url:"https://untrusted.invalid/"});
+  assert.equal(row.checkout_source,"web");
   const webTelegramQuery=new URL(webTelegram.body.payment_url).searchParams;
   assert.equal(webTelegramQuery.has("SuccessUrl2"),false);
   assert.equal(webTelegramQuery.has("FailUrl2"),false);
@@ -467,7 +470,7 @@ function workerFixture(authUser = { id: "auth-a", user_metadata: {} }, env = {})
   const context = vm.createContext({
     require(name) { return name === "@supabase/supabase-js" ? { createClient: () => database } : require(name.startsWith("./") ? "."+name : name); },
     process: { env: { BOT_TOKEN: "unit-test-only", SUPABASE_URL: "https://example.invalid", ...env } },
-    Buffer, URL, console, setTimeout, clearTimeout, setInterval,
+    Buffer, URL, URLSearchParams, console, setTimeout, clearTimeout, setInterval,
   });
   const source = fs.readFileSync(path.join(root, "worker.js"), "utf8");
   assert.match(source, /\nstartWorker\(\);\s*$/);
@@ -673,4 +676,127 @@ test("payment return never trusts provider-shaped parameters and only redirects 
     if(method==="PUT"){assert.equal(headers.Allow,"GET, POST");assert.equal(headers.Location,undefined);}
     else{assert.equal(headers.Location,"https://redaktop.pro/");assert.equal(body,undefined);}
   }
+});
+
+
+test("checkout source is server-derived and missing-column fallback preserves checkout only for known schema-cache error",async()=>{
+  const {context,database}=workerFixture();
+  let attempts=[],updates=0;
+  context.upsertPlatformUser=async()=>({id:"profile",telegram_user_id:"1"});
+  context.createRobokassaTokenPaymentUrl=()=>({invId:"mock",paymentUrl:"https://example.invalid/checkout"});
+  database.from=table=>{
+    assert.equal(table,"token_payments");
+    return {insert(value){attempts.push({...value});return this},select(){return this},single:async()=>attempts.length===1
+      ?{data:null,error:{code:"PGRST204",message:"Could not find the 'checkout_source' column in the schema cache"}}
+      :{data:{id:"mock",...attempts.at(-1)},error:null},update:()=>({eq:async()=>{updates++;return {}}})};
+  };
+  const result=await context.createTokenCheckout({id:"telegram-identity"},"custom",true,"ru",1,"web");
+  assert.equal(result.payment_id,"mock");
+  assert.equal(attempts.length,2);
+  assert.equal(attempts[0].checkout_source,"web");
+  assert.equal(Object.hasOwn(attempts[1],"checkout_source"),false);
+  assert.equal(updates,1);
+  // Never retry ambiguous failures or any other missing schema property.
+  for(const error of [{code:"timeout",message:"network"},{code:"PGRST204",message:"Other column not found"},{code:"PGRST204",message:"checkout_source",data:{id:"existing"}}]){
+    attempts=[];updates=0;
+    database.from=()=>({insert(value){attempts.push({...value});return this},select(){return this},single:async()=>({data:error.data||null,error}),update:()=>assert.fail("must not update")});
+    await assert.rejects(context.createTokenCheckout({id:"telegram-identity"},"custom",true,"ru",1,"telegram"));
+    assert.equal(attempts.length,1);assert.equal(updates,0);
+  }
+  const sql=fs.readFileSync(path.join(root,"supabase/payment_checkout_source.sql"),"utf8");
+  assert.match(sql,/add column if not exists checkout_source text;/i);
+  assert.match(sql,/checkout_source is null or checkout_source in \('web','telegram'\)/i);
+});
+
+test("global success return verifies Password1, exact invoice/payment ID/amount and persisted source, without mutations",async()=>{
+  const {context,database}=workerFixture(undefined,{ROBOKASSA_MERCHANT_LOGIN:"demo",ROBOKASSA_PASSWORD1:"test-one",ROBOKASSA_PASSWORD2:"test-two"});
+  const crypto=require("node:crypto");
+  const paymentId="12345678-9abc-4def-8123-123456789abc";
+  const invoice="179820329543112345";
+  let source="web",amount=2.5,exists=true,queries=[];
+  const base=(override={},secret="test-one")=>{
+    const v={OutSum:"2.500000",InvId:invoice,Shp_paymentId:paymentId,Shp_paymentType:"tokens",...override};
+    const tail=Object.entries(v).filter(([k])=>k.startsWith("Shp_")).sort(([a],[b])=>a.localeCompare(b)).map(([k,val])=>k+"="+val).join(":");
+    v.SignatureValue=crypto.createHash("md5").update(v.OutSum+":"+v.InvId+":"+secret+":"+tail).digest("hex");
+    return new URLSearchParams(v);
+  };
+  database.from=table=>{
+    const conditions={};
+    const q={select(columns){queries.push([table,columns]);assert.doesNotMatch(columns,/status|paid|telegram_user_id|user_id|provider_payload|payment_url/);return q},eq(col,val){conditions[col]=val;return q;},
+      async maybeSingle(){queries.push([table,{...conditions}]);return {data:exists&&conditions.id===paymentId&&conditions.robokassa_inv_id===invoice?{id:paymentId,robokassa_inv_id:invoice,amount_rub:amount,price_rub:amount,checkout_source:source}:null,error:null};}};
+    return q;
+  };
+  context.handleRobokassaResult=()=>assert.fail("Must not call ResultURL");
+  context.completeVerifiedRobokassaTokenPayment=()=>assert.fail("Must not issue tokens");
+  assert.equal(await context.resolveRobokassaBrowserReturn(base()),"https://redaktop.pro/");
+  assert.deepEqual(queries,[["token_payments","id,robokassa_inv_id,amount_rub,checkout_source"],["token_payments",{id:paymentId,robokassa_inv_id:invoice}]]);
+  source="telegram";
+  assert.equal(await context.resolveRobokassaBrowserReturn(base()),"https://t.me/neuro_video_repeat_bot");
+  source=null;assert.equal(await context.resolveRobokassaBrowserReturn(base()),null);
+  source="https://attacker.invalid/";assert.equal(await context.resolveRobokassaBrowserReturn(base()),null);
+  source="web";
+  amount=2.51;assert.equal(await context.resolveRobokassaBrowserReturn(base()),null);
+  amount=2.5;
+  exists=false;assert.equal(await context.resolveRobokassaBrowserReturn(base()),null);exists=true;
+  assert.equal(await context.resolveRobokassaBrowserReturn(base({Shp_paymentId:"99999999-9abc-4def-8123-123456789abc"})),null);
+  assert.equal(await context.resolveRobokassaBrowserReturn(base({InvId:"12345"})),null);
+  queries=[];
+  assert.equal(await context.resolveRobokassaBrowserReturn(base({},"test-two")),null);
+  const tampered=base();tampered.set("OutSum","100.00");assert.equal(await context.resolveRobokassaBrowserReturn(tampered),null);
+  const duplicate=base();duplicate.append("out_sum","2.500000");assert.equal(await context.resolveRobokassaBrowserReturn(duplicate),null);
+  const dupShp=base();dupShp.append("shp_paymentid",paymentId);assert.equal(await context.resolveRobokassaBrowserReturn(dupShp),null);
+  const extraShp=base({Shp_redirect:"https://attacker.invalid/"});assert.equal(await context.resolveRobokassaBrowserReturn(extraShp),null);
+  assert.deepEqual(queries,[]);
+  const legacy=new URLSearchParams({OutSum:"2.500000",InvId:invoice,Shp_orderId:paymentId});
+  legacy.set("SignatureValue",crypto.createHash("md5").update("2.500000:"+invoice+":test-one:Shp_orderId="+paymentId).digest("hex"));
+  assert.equal(await context.resolveRobokassaBrowserReturn(legacy),"https://t.me/neuro_video_repeat_bot");
+  assert.equal(queries[0][0],"orders");
+});
+
+test("merchant return routes valid signed POST to fixed URL; unsigned/unknown/fail all show identical neutral chooser",async()=>{
+  const {context,database}=workerFixture(undefined,{ROBOKASSA_MERCHANT_LOGIN:"demo",ROBOKASSA_PASSWORD1:"test-one",ROBOKASSA_PASSWORD2:"test-two"});
+  const {Readable}=require("node:stream");
+  const crypto=require("node:crypto");
+  const id="12345678-9abc-4def-8123-123456789abc",invId="123456789";
+  let source="web",lookups=0,exists=true;
+  database.from=table=>{
+    lookups++;
+    const q={select(){return q},eq(){return q},async maybeSingle(){return {data:exists?{id,robokassa_inv_id:invId,amount_rub:2.5,checkout_source:source}:null,error:null}}};
+    return q;
+  };
+  context.handleRobokassaResult=()=>assert.fail("No mutations");
+  context.completeVerifiedRobokassaTokenPayment=()=>assert.fail("No mutations");
+  const form=new URLSearchParams({OutSum:"2.50",InvId:invId,Shp_paymentId:id,Shp_paymentType:"tokens"});
+  form.set("SignatureValue",crypto.createHash("md5").update("2.50:"+invId+":test-one:Shp_paymentId="+id+":Shp_paymentType=tokens").digest("hex"));
+  async function request(pathname,method,query="",body="",contentType="application/x-www-form-urlencoded"){
+    const req=Readable.from(body?[Buffer.from(body)]:[]);
+    req.url=pathname+(query?"?"+query:"");req.method=method;req.headers={host:"untrusted.invalid",origin:"https://auth.robokassa.ru","content-type":contentType};
+    const headers={};let response;
+    const res={setHeader(k,v){headers[k]=v},end(v){response=v}};
+    await context.handleHttpRequest(req,res);
+    return {status:res.statusCode,headers,response};
+  }
+  const good=await request("/api/payment-return/success","POST","return_url=https%3A%2F%2Fattacker.invalid",form.toString());
+  assert.equal(good.status,303);assert.equal(good.headers.Location,"https://redaktop.pro/");assert.equal(good.response,undefined);
+  assert.equal(good.headers["Referrer-Policy"],"no-referrer");assert.equal(good.headers["Cache-Control"],"no-store");
+  source="telegram";const tg=await request("/api/payment-return/success","GET",form.toString());
+  assert.equal(tg.status,303);assert.equal(tg.headers.Location,"https://t.me/neuro_video_repeat_bot");
+  const before=lookups;
+  const unsigned=await request("/api/payment-return/success","GET","InvId=123456789&source=web");
+  const failure=await request("/api/payment-return/fail","POST","",form.toString());
+  const duplicate=await request("/api/payment-return/success","POST","OutSum=2.50",form.toString());
+  const json=await request("/api/payment-return/success","POST","",JSON.stringify(Object.fromEntries(form)),"application/json");
+  const oversized=await request("/api/payment-return/success","POST","",form.toString()+"&padding="+"x".repeat(17*1024));
+  assert.equal(lookups,before);
+  exists=false;const unknown=await request("/api/payment-return/success","GET",form.toString());
+  for(const response of [unsigned,failure,duplicate,json,oversized,unknown]){
+    assert.equal(response.status,200);assert.equal(response.headers.Location,undefined);
+    assert.equal(response.response,unsigned.response);
+    assert.match(response.response,/https:\/\/redaktop\.pro\//);
+    assert.match(response.response,/https:\/\/t\.me\/neuro_video_repeat_bot/);
+    assert.doesNotMatch(response.response,/123456789|SignatureValue|attacker\.invalid|paid|оплачено/);
+    assert.equal(response.headers["Cache-Control"],"no-store");assert.equal(response.headers["Referrer-Policy"],"no-referrer");
+  }
+  const badMethod=await request("/api/payment-return/success","PUT","",form.toString());
+  assert.equal(badMethod.status,405);assert.equal(badMethod.headers.Allow,"GET, POST");
 });

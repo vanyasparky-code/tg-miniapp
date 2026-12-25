@@ -4245,7 +4245,7 @@ function resolveTokenPackage(packageId, quantity) {
   return TOKEN_PACKAGES[packageId];
 }
 
-async function createTokenCheckout(telegramUser, packageId, legalAccepted, language, quantity) {
+async function createTokenCheckout(telegramUser, packageId, legalAccepted, language, quantity, checkoutSource = null) {
   if (legalAccepted !== true) {
     throw createHttpError(
       "Подтвердите согласие с политикой конфиденциальности и публичной офертой",
@@ -4256,20 +4256,29 @@ async function createTokenCheckout(telegramUser, packageId, legalAccepted, langu
   const tokenPackage = resolveTokenPackage(packageId, quantity);
 
   const user = await upsertPlatformUser(telegramUser);
-  const { data: payment, error: paymentError } = await supabase
-    .from("token_payments")
-    .insert({
-      user_id: user.id,
-      telegram_user_id: user.telegram_user_id,
-      package_id: tokenPackage.id,
-      tokens: tokenPackage.tokens,
-      amount_rub: tokenPackage.priceRub,
-      status: "pending",
-      privacy_accepted_at: new Date().toISOString(),
-      offer_accepted_at: new Date().toISOString(),
-    })
-    .select("id, amount_rub, tokens, robokassa_inv_id")
-    .single();
+  const values = {
+    user_id: user.id,
+    telegram_user_id: user.telegram_user_id,
+    package_id: tokenPackage.id,
+    tokens: tokenPackage.tokens,
+    amount_rub: tokenPackage.priceRub,
+    status: "pending",
+    privacy_accepted_at: new Date().toISOString(),
+    offer_accepted_at: new Date().toISOString(),
+  };
+  if (checkoutSource === "web" || checkoutSource === "telegram") values.checkout_source=checkoutSource;
+  const insertPayment = row => supabase.from("token_payments").insert(row)
+    .select("id, amount_rub, tokens, robokassa_inv_id").single();
+  let {data:payment,error:paymentError}=await insertPayment(values);
+  // A stale PostgREST schema cache rejects unknown columns before INSERT. Only
+  // this specific deterministic error may fall back to the old checkout;
+  // never retry an ambiguous/network/other insert failure (duplicate risk).
+  if (!payment && values.checkout_source && paymentError?.code === "PGRST204" &&
+      /checkout_source/.test(paymentError.message || "")) {
+    delete values.checkout_source;
+    console.warn("Payment return source column not available; keeping checkout working");
+    ({data:payment,error:paymentError}=await insertPayment(values));
+  }
 
   if (paymentError || !payment) {
     throw new Error(
@@ -4382,6 +4391,135 @@ function assertRobokassaSignature(params) {
   }
 
   return { outSum, invId };
+}
+
+
+const TELEGRAM_STORE_URL = "https://t.me/neuro_video_repeat_bot";
+const RETURN_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const RETURN_INVOICE = /^[1-9][0-9]{0,18}$/;
+const RETURN_MAX_BYTES = 16 * 1024;
+
+function getUniqueReturnParam(params, names) {
+  const values = [];
+  for (const [key, value] of params) if (names.includes(key.toLowerCase())) values.push(value);
+  return values.length === 1 && values[0] !== "" ? values[0] : null;
+}
+
+function verifyRobokassaBrowserReturn(params) {
+  // Browser SuccessURL uses Password #1. ResultURL uses Password #2 and is
+  // handled separately; this signature never proves that money was credited.
+  const outSum = getUniqueReturnParam(params,["outsum","out_sum"]);
+  const invId = getUniqueReturnParam(params,["invid","invoiceid"]);
+  const signature = getUniqueReturnParam(params,["signaturevalue","signature"]);
+  if (!outSum || !/^[0-9]{1,12}(?:[.][0-9]{1,2}0*)?$/.test(outSum) || outSum.length > 24 ||
+      !invId || !RETURN_INVOICE.test(invId) || !signature || !/^[a-f0-9]{32,128}$/i.test(signature)) return null;
+  const shp = Object.create(null);
+  const seen = new Set();
+  for (const [key,value] of params) {
+    const normalized = key.toLowerCase();
+    if (!normalized.startsWith("shp_")) continue;
+    if (seen.has(normalized) || !/^[A-Za-z0-9_]{1,64}$/.test(key) || !value || value.length > 128) return null;
+    seen.add(normalized);
+    shp[key] = value;
+  }
+  const paymentType=getUniqueReturnParam(params,["shp_paymenttype","shp_payment_type"]);
+  const paymentId=getUniqueReturnParam(params,["shp_paymentid","shp_payment_id"]);
+  const orderId=getUniqueReturnParam(params,["shp_orderid","shp_order_id"]);
+  let kind, id;
+  if (paymentType === "tokens" && paymentId && !orderId && seen.size === 2) {
+    kind="tokens"; id=paymentId;
+  } else if (orderId && !paymentId && !paymentType && seen.size === 1) {
+    kind="legacy"; id=orderId;
+  } else return null;
+  if (!RETURN_UUID.test(id) && !(kind === "legacy" && RETURN_INVOICE.test(id))) return null;
+  const {password1,hashAlgorithm}=getRobokassaConfig();
+  const tail=getShpSignatureTail(shp);
+  const expected=robokassaHashHex(`${outSum}:${invId}:${password1}:${tail}`,hashAlgorithm);
+  if (!timingSafeSignatureEqual(signature,expected)) return null;
+  return {kind,id,invId,outSum};
+}
+
+async function resolveRobokassaBrowserReturn(params) {
+  const proof=verifyRobokassaBrowserReturn(params);
+  if (!proof) return null; // No database lookup for unauthenticated input.
+  if (proof.kind === "tokens") {
+    const {data:row,error}=await supabase.from("token_payments")
+      .select("id,robokassa_inv_id,amount_rub,checkout_source")
+      .eq("id",proof.id).eq("robokassa_inv_id",proof.invId).maybeSingle();
+    if (error || !row || String(row.id)!==proof.id || String(row.robokassa_inv_id)!==proof.invId ||
+        !exactAmount(proof.outSum,Number(row.amount_rub))) return null;
+    if (row.checkout_source === "web") return WEB_STORE_URL;
+    if (row.checkout_source === "telegram") return TELEGRAM_STORE_URL;
+    // Historical records have no reliable source; don't infer from Telegram ID.
+    return null;
+  }
+  // Existing signed legacy order links are issued by the Telegram bot only.
+  const {data:row,error}=await supabase.from("orders")
+    .select("id,robokassa_inv_id,price_rub")
+    .eq("id",proof.id).eq("robokassa_inv_id",proof.invId).maybeSingle();
+  if (error || !row || String(row.id)!==proof.id || String(row.robokassa_inv_id)!==proof.invId ||
+      !exactAmount(proof.outSum,Number(row.price_rub))) return null;
+  return TELEGRAM_STORE_URL;
+}
+
+async function readPaymentReturnParams(req, requestUrl) {
+  if (Buffer.byteLength(requestUrl.search,"utf8")>RETURN_MAX_BYTES) { req.resume?.(); return null; }
+  const params=new URLSearchParams(requestUrl.search);
+  if (req.method === "POST") {
+    const contentType=String(req.headers["content-type"]||"").split(";")[0].trim().toLowerCase();
+    const length=Number(req.headers["content-length"]||0);
+    if (contentType!=="application/x-www-form-urlencoded" || length>RETURN_MAX_BYTES) { req.resume?.(); return null; }
+    const chunks=[];
+    let size=0;
+    for await (const value of req) {
+      const chunk=Buffer.isBuffer(value)?value:Buffer.from(value);
+      size+=chunk.length;
+      if (size>RETURN_MAX_BYTES) return null;
+      chunks.push(chunk);
+    }
+    const body=Buffer.concat(chunks).toString("utf8");
+    // Preserve duplicates across query + form instead of silently overriding.
+    for (const [key,value] of new URLSearchParams(body)) params.append(key,value);
+  }
+  if ([...params].length>40) return null;
+  return params;
+}
+
+function setPaymentReturnHeaders(res) {
+  res.setHeader("Cache-Control","no-store");
+  res.setHeader("Referrer-Policy","no-referrer");
+  res.setHeader("X-Content-Type-Options","nosniff");
+  res.setHeader("Content-Security-Policy","default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+}
+function sendPaymentReturnChooser(res) {
+  // Identical for unsigned, unknown, mismatched and historical returns; neither
+  // output nor headers reveal whether the invoice exists or is paid.
+  res.statusCode=200;
+  res.setHeader("Content-Type","text/html; charset=utf-8");
+  res.end(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>REDAKTOP</title></head><body><main><h1>Вернуться в REDAKTOP / Return to REDAKTOP</h1><p>Выберите, где продолжить. / Choose where to continue.</p><ul><li><a href="${WEB_STORE_URL}" rel="noreferrer noopener" referrerpolicy="no-referrer">На сайт / Website</a></li><li><a href="${TELEGRAM_STORE_URL}" rel="noreferrer noopener" referrerpolicy="no-referrer">В Telegram / Telegram</a></li></ul></main></body></html>`);
+}
+
+async function handlePaymentReturnNavigation(req,res,requestUrl) {
+  setPaymentReturnHeaders(res);
+  if (req.method!=="GET"&&req.method!=="POST") {
+    res.setHeader("Allow","GET, POST");sendHttpResponse(res,405,"Method not allowed");return;
+  }
+  // FailURL may not carry a trusted signature. Do not query or expose any record.
+  if (requestUrl.pathname === "/api/payment-return/fail") {
+    req.resume?.();sendPaymentReturnChooser(res);return;
+  }
+  let destination=null;
+  try {
+    const params=await readPaymentReturnParams(req,requestUrl);
+    if (params) destination=await resolveRobokassaBrowserReturn(params);
+  } catch {
+    // Invalid inputs and unavailable database intentionally receive the same
+    // neutral response; do not log callback data or secrets.
+  }
+  if (destination!==WEB_STORE_URL&&destination!==TELEGRAM_STORE_URL) {
+    sendPaymentReturnChooser(res);return;
+  }
+  res.statusCode=303;res.setHeader("Location",destination);res.end();
 }
 
 function assertRobokassaAmount(outSum, order) {
@@ -5800,7 +5938,11 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
           body.package_id,
           body.legal_accepted,
           body.language,
-          body.tokens
+          body.tokens,
+          // Identity has already been verified above. Telegram init_data means
+          // Mini App; a browser bearer session (including Telegram website login)
+          // is web. Never accept checkout_source or a redirect URL from the body.
+          body.init_data ? "telegram" : "web"
         )
       );
       return true;
@@ -5840,6 +5982,12 @@ async function handleHttpRequest(req, res) {
 
   if (catalogPreview && (req.method !== "GET" || !["/health", "/api/catalog"].includes(requestUrl.pathname))) {
     sendHttpResponse(res, 403, "Read-only preview");
+    return;
+  }
+
+  if (requestUrl.pathname === "/api/payment-return/success" ||
+      requestUrl.pathname === "/api/payment-return/fail") {
+    await handlePaymentReturnNavigation(req,res,requestUrl);
     return;
   }
 
