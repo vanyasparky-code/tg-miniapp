@@ -13,18 +13,20 @@ const ok = data => ({ error: null, data });
 
 // Exercise the exact website form/event handlers with a minimal DOM adapter.
 // This does not send an actual email or call a production service.
-function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under_tree' } = {}) {
+function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under_tree', socialBase, providerFetch, online = true } = {}) {
   let form, message, title, body, open = false, closeCount = 0;
   let now = 100000;
   let timerId = 0;
   const timers = new Map(), sessions = [];
   const loc = new URL(initialUrl);
+  const assigned = []; loc.assign = url => assigned.push(url);
   function clockAdvance(ms) {
     now += ms;
     for (const [id, timer] of [...timers]) if (timer.until <= now) { timers.delete(id); timer.fn(); }
   }
   const ctx = vm.createContext({
     window: {}, location: loc, URL, URLSearchParams, Date: { now: () => now },
+    navigator: { onLine: online }, fetch: providerFetch || (() => Promise.reject(new Error('Discovery unavailable'))),
     setTimeout(fn, delay = 0) { const id = ++timerId; timers.set(id, { fn, until: now + delay }); return id; },
     clearTimeout(id) { timers.delete(id); },
     history: { replaceState() {} },
@@ -32,7 +34,7 @@ function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under
   });
   vm.runInContext(code, ctx);
   const website = ctx.window.createWebsiteAuth({
-    auth,
+    auth, socialBase,
     openModal(modal) {
       title = modal.title; body = modal.body; open = true;
       if (form) form.isConnected = false;
@@ -45,7 +47,7 @@ function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under
       for (const match of body.matchAll(/<button\b([^>]*)>/g)) {
         const id = match[1].match(/\bid="([^"]+)"/)?.[1];
         const mode = match[1].match(/\bdata-auth-mode="([^"]+)"/)?.[1];
-        const button = { dataset: { authMode: mode }, disabled: false, addEventListener() {} };
+        const button = { dataset: { authMode: mode }, disabled: false, hidden: /(?:^|\s)hidden(?:\s|$)/.test(match[1]), handlers: {}, addEventListener(type, cb) { this.handlers[type] = cb; } };
         buttons.push(button); if (id) byId.set(id, button);
       }
       form = { byId, isConnected: true, closest: () => ({ classList: { contains: () => open } }),
@@ -58,12 +60,14 @@ function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under
     onSession(next) { sessions.push(next); }, platformSignOut() {},
   });
   return {
-    website, sessions,
+    website, sessions, assigned,
     get title() { return title; }, get body() { return body; }, get message() { return message; },
     get closeCount() { return closeCount; }, get form() { return form; },
     set(name, value) { form.elements.namedItem(name).value = value; },
     async submit() { return form.onsubmit({ preventDefault() {} }); },
     resend() { return form.byId.get('websiteResendCode'); },
+    socialButton(id) { return form.byId.get('social-'+id); },
+    clickSocial(id) { return form.byId.get('social-'+id).handlers.click(); },
     switchMode(mode) { form.querySelectorAll('[data-auth-mode]').find(b => b.dataset.authMode === mode).onclick(); },
     clockAdvance,
   };
@@ -71,6 +75,7 @@ function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under
 function startSignup(f) { f.website.show('sign-up'); f.set('email', sampleEmail); f.set('password', samplePassword); f.set('passwordConfirmation', samplePassword); }
 
 const asPlain = value => JSON.parse(JSON.stringify(value));
+const flush = () => new Promise(resolve => setImmediate(resolve));
 
 test('signup requires matching password confirmation before making a request; login is unchanged', async () => {
   let calls = 0;
@@ -83,19 +88,43 @@ test('signup requires matching password confirmation before making a request; lo
   f.website.show('sign-in'); assert.doesNotMatch(f.body, /passwordConfirmation/);
 });
 
-test('pending signup has a visible timeout, restores buttons and allows entry of a delivered code', async () => {
-  let finish;
-  const f = fixture({ signUp: () => new Promise(resolve => { finish = resolve; }) });
+test('signup immediately opens the code form even with no response, deduplicates clicks, and accepts a delivered code', async () => {
+  let finish, signups = 0, verifies = 0;
+  const f = fixture({ signUp: () => {signups++;return new Promise(resolve => { finish = resolve; });}, verifyOtp: async () => {verifies++;return ok({ session });} });
   startSignup(f);
-  const pending = f.submit();
+  const oldForm = f.form;
+  f.submit(); // Do not await registration result.
+  assert.equal(f.title, 'Подтвердите почту');
   assert.match(f.message.textContent, /Отправляем код/);
-  assert.ok(f.form.querySelectorAll('button').every(b => b.disabled));
-  f.clockAdvance(25000); await pending;
-  assert.match(f.message.textContent, /Нет ответа от сервера/);
-  assert.equal(f.message.error, true); assert.ok(f.form.querySelectorAll('button').every(b => !b.disabled));
-  f.switchMode('confirm'); assert.equal(f.title, 'Подтвердите почту');
-  finish(ok({ session: null })); await Promise.resolve();
-  assert.equal(f.title, 'Подтвердите почту'); assert.equal(f.closeCount, 0);
+  assert.equal(f.resend().disabled, true);
+  assert.ok(f.form.querySelectorAll('button').some(b => !b.disabled));
+  await oldForm.onsubmit({preventDefault(){}}); assert.equal(signups, 1);
+  f.switchMode('sign-up'); f.set('password', samplePassword); f.set('passwordConfirmation', samplePassword); await f.submit();
+  assert.equal(signups, 1, 'same email within cooldown does not submit again');
+  f.clockAdvance(25000); await flush();
+  assert.match(f.message.textContent, /Ответ сервера задерживается/);
+  assert.equal(f.message.error, false);
+  f.set('otp','012345'); await f.submit(); assert.equal(verifies,1); assert.equal(f.closeCount,1);
+  finish(ok({ session: null })); await flush();
+  assert.equal(f.closeCount, 1); assert.equal(f.sessions.length,1);
+});
+
+test('explicit signup error is visible without blocking code entry; weak password can be corrected immediately', async () => {
+  let calls = 0;
+  const f = fixture({ signUp: async () => ++calls === 1 ? { data: null, error: { code: 'weak_password' } } : ok({ session:null }) });
+  startSignup(f); f.submit(); assert.equal(f.title,'Подтвердите почту'); await flush();
+  assert.equal(f.message.error,true); assert.match(f.message.textContent,/надёжный пароль/);
+  f.switchMode('sign-up'); f.set('password', samplePassword); f.set('passwordConfirmation', samplePassword); f.submit(); await flush();
+  assert.equal(calls,2); assert.equal(f.title,'Подтвердите почту'); assert.match(f.message.textContent,/Введите код/);
+});
+
+test('late background signup for another email cannot replace current confirmation state', async () => {
+  let completeFirst, completeSecond;
+  const f = fixture({signUp: payload => new Promise(resolve => {if(payload.email===sampleEmail)completeFirst=resolve;else completeSecond=resolve;})});
+  startSignup(f); f.submit(); f.switchMode('sign-up'); f.set('email','different@example.invalid'); f.set('password',samplePassword); f.set('passwordConfirmation',samplePassword); f.submit();
+  completeFirst({error:{code:'weak_password'}}); await flush();
+  assert.equal(f.form.elements.namedItem('email').value,'different@example.invalid'); assert.match(f.message.textContent,/Отправляем код/);assert.equal(f.message.error,false);
+  completeSecond(ok({session:null}));await flush();assert.match(f.message.textContent,/Введите код/);
 });
 
 test('email Auth fetch deadline aborts only signup/verify/resend and is wired to production SDK', async () => {
@@ -196,7 +225,7 @@ test('stale signup completion cannot replace a different open form', async () =>
   let finish;
   const f = fixture({ signUp: () => new Promise(resolve => { finish = resolve; }) });
   startSignup(f); const pending = f.submit();
-  f.website.show('sign-in'); finish(ok({ session: null })); await pending;
+  f.website.show('sign-in'); finish(ok({ session: null })); await pending; await flush();
   assert.equal(f.title, 'Войти'); assert.equal(f.closeCount, 0);
 });
 
@@ -208,20 +237,24 @@ test('legacy password recovery still sends a callback URL and does not add OTP s
   assert.equal(f.title, 'Войти'); assert.equal(f.sessions.length, 0);
 });
 
-test('real Supabase SDK posts signup and numeric verify without PKCE callback, saves returned session', async () => {
+test('real Supabase SDK verifies code and saves session while its signup HTTP response remains pending', async () => {
   const requests = [], store = new Map();
+  let releaseSignup, observedSignup; const signupStarted = new Promise(resolve => {observedSignup=resolve;});
   const auth = createClient('https://auth-test.example.invalid', 'unit-test-key', {
     auth: { autoRefreshToken: false, detectSessionInUrl: false, flowType: 'pkce', storage: { getItem: key => store.get(key) || null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) } },
     global: { fetch: async (input, config) => {
       const url = new URL(input);
       requests.push({ path: url.pathname, data: JSON.parse(config.body || '{}') });
-      const data = url.pathname.endsWith('/signup') ? session.user : url.pathname.endsWith('/verify') ? session : null;
-      assert.ok(data, `Unexpected request ${url.pathname}`);
-      return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      if (url.pathname.endsWith('/signup')) {
+        return new Promise(resolve => { releaseSignup = () => resolve(new Response(JSON.stringify(session.user), { status: 200, headers: { 'Content-Type': 'application/json' } })); observedSignup(); });
+      }
+      assert.ok(url.pathname.endsWith('/verify'), `Unexpected request ${url.pathname}`);
+      return new Response(JSON.stringify(session), { status: 200, headers: { 'Content-Type': 'application/json' } });
     } },
   }).auth;
   const f = fixture(auth);
-  startSignup(f); await f.submit(); assert.equal(f.title, 'Подтвердите почту');
+  startSignup(f); f.submit(); assert.equal(f.title, 'Подтвердите почту');
+  await signupStarted; // request reached network fixture, but response is deliberately held
   f.set('otp', '012345'); await f.submit();
   assert.equal(f.closeCount, 1);
   assert.equal(requests.length, 2);
@@ -232,6 +265,7 @@ test('real Supabase SDK posts signup and numeric verify without PKCE callback, s
   assert.equal(requests[1].path, '/auth/v1/verify');
   assert.deepEqual(requests[1].data, { email: sampleEmail, token: '012345', type: 'email', gotrue_meta_security: {} });
   assert.equal((await auth.getSession()).data.session.user.id, session.user.id);
+  releaseSignup(); await flush(); assert.equal((await auth.getSession()).data.session.user.id, session.user.id); assert.equal(f.closeCount,1);
 });
 
 test('signup mail template embeds only OTP and translations cover the confirmation UI', () => {
@@ -240,8 +274,41 @@ test('signup mail template embeds only OTP and translations cover the confirmati
   assert.doesNotMatch(template, /ConfirmationURL|TokenHash|href\s*=/);
   assert.match(template, /lang="en"/); assert.match(template, /lang="es"/);
   const dictionary = fs.readFileSync(path.join(root, 'i18n.js'), 'utf8');
-  for (const phrase of ['Подтвердите почту', 'Код из письма', 'Подтвердить код', 'Отправить код повторно', 'Повторная отправка через минуту', 'Изменить почту', 'Код неверный или истёк. Проверьте код или запросите новый.']) {
+  for (const phrase of ['Подтвердите почту', 'Код из письма', 'Подтвердить код', 'Отправить код повторно', 'Повторная отправка через минуту', 'Изменить данные', 'Код неверный или истёк. Проверьте код или запросите новый.']) {
     const line = dictionary.split('\n').find(row => row.startsWith(phrase + '|'));
     assert.ok(line, `Missing translation: ${phrase}`); assert.equal(line.split('|').length, 3);
+  }
+});
+
+
+test('VK and Yandex render immediately on canonical sign-in/signup even if discovery hangs; Telegram remains visible', async () => {
+  const base='https://supabase-ru.redaktop.pro/social';
+  const f=fixture({}, {socialBase:base,providerFetch:()=>new Promise(()=>{})});
+  for(const mode of ['sign-in','sign-up']) {
+    f.website.show(mode);
+    assert.equal(f.socialButton('yandex').hidden,false);assert.equal(f.socialButton('vk').hidden,false);
+    assert.match(f.body,/id="websiteTelegramLogin"/);
+    f.clickSocial('vk');f.clickSocial('yandex');
+  }
+  assert.deepEqual(f.assigned,[base+'/vk/start',base+'/yandex/start',base+'/vk/start',base+'/yandex/start']);
+});
+
+test('social starts are restricted to fixed provider base and canonical origin; discovery errors do not hide known providers', async () => {
+  const base='https://supabase-ru.redaktop.pro/social';
+  const f=fixture({}, {socialBase:base,providerFetch:()=>Promise.reject(new Error('network'))}); f.website.show(); await flush();assert.equal(f.socialButton('vk').hidden,false);
+  const offline=fixture({}, {socialBase:base,online:false});offline.website.show();offline.clickSocial('yandex');assert.equal(offline.assigned.length,0);assert.match(offline.message.textContent,/Нет подключения/);
+  for(const opts of [{socialBase:'https://example.invalid/social'},{socialBase:base,initialUrl:'https://www.redaktop.pro/'}]) {const unsafe=fixture({},opts);unsafe.website.show();assert.equal(unsafe.socialButton('vk').hidden,true); unsafe.clickSocial('vk');assert.equal(unsafe.assigned.length,0);}
+  const removed=fixture({}, {socialBase:base,providerFetch:async()=>({ok:true,json:async()=>['vk']})});removed.website.show();await flush();assert.equal(removed.socialButton('yandex').hidden,true);assert.equal(removed.socialButton('vk').hidden,false);removed.website.show('sign-up');assert.equal(removed.socialButton('yandex').hidden,true);
+});
+
+test('Russian is first visit default regardless browser locale; manual saved English/Spanish are preserved', () => {
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');const i18n=fs.readFileSync(path.join(root,'i18n.js'),'utf8');
+  assert.match(html,/<html lang="ru">/);assert.match(html,/value="ru" selected/);assert.match(html,/RedaktopI18n.init\(\{fallback:"ru"/);
+  const elem={nodeType:1,closest:()=>false,hasAttribute:()=>false,childNodes:[]};
+  for (const saved of [null,'en','es','invalid']) {
+    let value=saved, change;const select={value:'',addEventListener(_type,cb){change=cb;}};const doc={documentElement:{},body:elem,head:{querySelector:()=>elem},getElementById:()=>select};
+    const ctx=vm.createContext({window:{},document:doc,navigator:{language:'en-US'},localStorage:{getItem:()=>value,setItem(_k,v){value=v;}},Node:{ELEMENT_NODE:1,TEXT_NODE:3},MutationObserver:class{observe(){}}});vm.runInContext(i18n,ctx);
+    const lang=ctx.window.RedaktopI18n;lang.init({fallback:'ru',onChange(){}});assert.equal(lang.language,['en','es'].includes(saved)?saved:'ru');
+    select.value='es';change();assert.equal(lang.language,'es');assert.equal(value,'es');
   }
 });

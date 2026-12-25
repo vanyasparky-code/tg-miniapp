@@ -18,6 +18,7 @@
     let googleEnabled = false;
     const resendDelayMs = 60_000;
     const resendAfter = new Map();
+    const signupAttempts = new Map();
     let resendTimer;
     const emailKey = value => value.trim().toLowerCase();
     const nextResend = email => resendAfter.get(emailKey(email)) || 0;
@@ -27,16 +28,21 @@
       for (const [key, until] of resendAfter) if (until <= Date.now()) resendAfter.delete(key);
     }
     const socialNames = { yandex: "Яндекс ID", vk: "VK ID" };
-    const social = new Set();
-    if (socialBase && location.origin === "https://redaktop.pro") {
-      fetch(socialBase + "/providers", { signal: AbortSignal.timeout(6000) })
-        .then(response => response.ok ? response.json() : [])
+    const trustedSocialBase = "https://supabase-ru.redaktop.pro/social";
+    const socialEnabled = location.origin === "https://redaktop.pro" && socialBase === trustedSocialBase;
+    // Both configured providers render immediately; discovery is best-effort, never a UI availability gate.
+    const social = new Set(socialEnabled ? Object.keys(socialNames) : []);
+    if (socialEnabled) {
+      Promise.resolve().then(() => fetch(trustedSocialBase + "/providers", {
+        ...(typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function" ? { signal: AbortSignal.timeout(6000) } : {}),
+      })).then(response => response.ok ? response.json() : null)
         .then(ids => {
+          if (!Array.isArray(ids) || !ids.every(id => typeof id === "string")) return;
           for (const id of Object.keys(socialNames)) {
-            if (!Array.isArray(ids) || !ids.includes(id)) continue;
-            social.add(id);
+            const enabled = ids.includes(id);
+            if (enabled) social.add(id); else social.delete(id);
             const button = document.getElementById("social-" + id);
-            if (button) button.hidden = false;
+            if (button) button.hidden = !enabled;
           }
         }).catch(() => {});
     }
@@ -79,7 +85,63 @@
       return onSession(nextSession);
     }
 
-    function show(nextMode = "sign-in", message = "", email = "") {
+    const waitingForCode = "Отправляем код. Как только письмо придёт, введите его.";
+    const delayedSignup = "Ответ сервера задерживается. Если письмо уже пришло, введите код или запросите новый.";
+    const codeSent = "Введите код из письма. Если вы уже зарегистрированы, войдите с паролем.";
+    async function sendSignup(credentials, attempt) {
+      const key = emailKey(credentials.email);
+      let timer;
+      function finish(message, isError = false, retrySignup = false) {
+        if (signupAttempts.get(key) !== attempt) return;
+        attempt.message = message;
+        attempt.isError = isError;
+        attempt.sending = false;
+        if (retrySignup) {
+          signupAttempts.delete(key);
+          resendAfter.delete(key);
+        }
+        attempt.notify?.();
+      }
+      try {
+        const result = await Promise.race([
+          auth.signUp({ ...credentials, options: { emailRedirectTo: callbackUrl() } }),
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("Signup response timed out")), 25_000); }),
+        ]);
+        if (result.error) {
+          const code = result.error.code;
+          const correctable = ["weak_password", "email_address_invalid", "validation_failed", "signup_disabled", "email_address_not_authorized"].includes(code);
+          if (errors[code]) finish(errors[code], true, correctable);
+          else if (result.error.name === "AuthRetryableFetchError" || !code) finish(delayedSignup);
+          else finish("Не удалось отправить код. Проверьте данные и попробуйте ещё раз.", true, true);
+          return;
+        }
+        // With email confirmation enabled, signUp does not authenticate. Only a verified code may open an account.
+        finish(codeSent);
+      } catch {
+        // Network errors/timeouts do NOT prove mail was not sent; leave the code form usable.
+        finish(delayedSignup);
+      } finally { clearTimeout(timer); }
+    }
+    function beginSignup(credentials) {
+      const key = emailKey(credentials.email);
+      for (const [otherKey] of signupAttempts) {
+        if (otherKey !== key && nextResend(otherKey) <= Date.now()) signupAttempts.delete(otherKey);
+      }
+      const existing = signupAttempts.get(key);
+      if (existing && nextResend(credentials.email) > Date.now()) {
+        show("confirm", existing.message, credentials.email, existing);
+        return;
+      }
+      const attempt = { message: waitingForCode, isError: false, sending: true, notify: null };
+      signupAttempts.set(key, attempt);
+      postponeResend(credentials.email);
+      // Open the code form immediately, before any network promise settles.
+      show("confirm", attempt.message, credentials.email, attempt);
+      // Password is kept only in this request, not in UI state, storage or the pending-attempt map.
+      void sendSignup(credentials, attempt);
+    }
+
+    function show(nextMode = "sign-in", message = "", email = "", signupAttempt = null) {
       const mode = nextMode;
       revision++;
       clearTimeout(resendTimer);
@@ -103,8 +165,8 @@
             ${mode === "sign-in" || mode === "sign-up" ? `<button type="button" class="button secondary full" id="websiteGoogleLogin" ${googleEnabled ? "" : "hidden"}><i data-lucide="globe"></i>Продолжить с Google</button>` : ""}
             <div class="auth-links">
               ${mode === "sign-in" ? '<button type="button" data-auth-mode="sign-up">Создать аккаунт</button><button type="button" data-auth-mode="reset">Забыли пароль?</button><button type="button" id="websiteTelegramLogin">Войти через Telegram</button>' : ""}
-              ${confirming ? '<button type="button" id="websiteResendCode">Отправить код повторно</button><button type="button" data-auth-mode="sign-up">Изменить почту</button>' : ""}
-              ${mode === "sign-up" ? '<button type="button" data-auth-mode="confirm">Уже есть код?</button>' : ""}
+              ${confirming ? '<button type="button" id="websiteResendCode">Отправить код повторно</button><button type="button" data-auth-mode="sign-up">Изменить данные</button>' : ""}
+              ${mode === "sign-up" ? '<button type="button" id="websiteTelegramLogin">Войти через Telegram</button>' : ""}
               ${mode === "sign-up" || mode === "reset" || confirming ? '<button type="button" data-auth-mode="sign-in">Вернуться ко входу</button>' : ""}
             </div>
           </form>`,
@@ -119,10 +181,14 @@
         messageEl.hidden = !value;
         messageEl.classList.toggle("error", isError);
       }
-      report(message);
+      report(message, signupAttempt?.isError === true);
       const current = revision;
       const isCurrent = () => current === revision && form.isConnected && form.closest(".modal-backdrop")?.classList.contains("open");
       let busy = false;
+      let userInteracted = false;
+      if (signupAttempt) signupAttempt.notify = () => {
+        if (isCurrent() && !busy && !userInteracted) report(signupAttempt.message, signupAttempt.isError);
+      };
       const resendButton = form.querySelector("#websiteResendCode");
       function refreshResend() {
         if (!resendButton || !isCurrent()) return;
@@ -166,6 +232,7 @@
         refreshResend();
         resendButton.onclick = () => {
           if (nextResend(email) > Date.now()) return;
+          userInteracted = true;
           return run(async active => {
             postponeResend(email);
             const { error } = await auth.resend({ type: "signup", email, options: { emailRedirectTo: callbackUrl() } });
@@ -179,17 +246,19 @@
       form.querySelectorAll("[data-auth-mode]").forEach(button => {
         button.onclick = () => {
           const address = emailInput?.value.trim() || "";
-          if (button.dataset.authMode === "confirm" && (!address || emailInput.reportValidity?.() === false)) {
-            report("Проверьте адрес электронной почты.", true);
-            return;
-          }
           show(button.dataset.authMode, "", address);
         };
       });
       form.querySelector("#websiteTelegramLogin")?.addEventListener("click", telegramSignIn);
       for (const id of Object.keys(socialNames)) {
         form.querySelector("#social-" + id)?.addEventListener("click", () => {
-          if (social.has(id)) location.assign(socialBase + "/" + id + "/start");
+          if (!socialEnabled || !social.has(id)) return;
+          if (typeof navigator !== "undefined" && navigator.onLine === false) {
+            report("Нет подключения к интернету. Проверьте соединение и попробуйте ещё раз.", true);
+            return;
+          }
+          try { location.assign(trustedSocialBase + "/" + id + "/start"); }
+          catch { report("Не удалось открыть вход. Попробуйте ещё раз.", true); }
         });
       }
       form.onsubmit = event => {
@@ -198,6 +267,7 @@
         const token = form.elements.namedItem("otp")?.value.trim();
         const repeat = form.elements.namedItem("passwordConfirmation");
         if (nextMode === "sign-up") {
+          if (busy || !isCurrent()) return;
           if (credentials.password !== repeat?.value) {
             repeat?.setAttribute?.("aria-invalid", "true");
             report("Пароли не совпадают.", true);
@@ -205,14 +275,13 @@
             return;
           }
           repeat?.removeAttribute?.("aria-invalid");
+          beginSignup(credentials);
+          return;
         }
+        if (nextMode === "confirm") userInteracted = true;
         return run(async active => {
           let result;
           if (nextMode === "sign-in") result = await auth.signInWithPassword(credentials);
-          if (nextMode === "sign-up") {
-            result = await auth.signUp({ ...credentials, options: { emailRedirectTo: callbackUrl() } });
-            if (!result.error && !result.data?.session) postponeResend(credentials.email);
-          }
           if (nextMode === "confirm") {
             if (!/^[0-9]{6,10}$/.test(token || "")) throw Object.assign(new Error("Invalid code format"), { code: "otp_expired" });
             // GoTrue verifies the delivered OTP and returns its real session; no URL/PKCE exchange needed.
@@ -230,7 +299,6 @@
             throw result.error;
           }
           if (nextMode === "reset") show("sign-in", "Если аккаунт существует, мы отправили ссылку на почту.", credentials.email);
-          else if (nextMode === "sign-up" && !result.data?.session) show("confirm", "Введите код из письма. Если вы уже зарегистрированы, войдите с паролем.", credentials.email);
           else if (nextMode === "recovery") {
             const { error } = await auth.signOut({ scope: "local" });
             if (error) throw error;
@@ -238,11 +306,14 @@
             show("sign-in", "Пароль обновлён. Войдите с новым паролем.");
           } else {
             if (result.data?.session) await updateSession(result.data.session);
-            if (nextMode === "confirm") resendAfter.delete(emailKey(email));
+            if (nextMode === "confirm") {
+              resendAfter.delete(emailKey(email));
+              signupAttempts.delete(emailKey(email));
+            }
             if (active()) closeModal();
           }
-        }, nextMode === "sign-up" ? "Нет ответа от сервера. Проверьте интернет и почту. Если код уже пришёл, нажмите «Уже есть код?»." : nextMode === "confirm" ? "Не удалось проверить код. Проверьте интернет и попробуйте ещё раз." : "Не удалось выполнить запрос. Попробуйте ещё раз.",
-        nextMode === "sign-up" ? { pending: "Отправляем код…", timeoutMs: 25_000 } : nextMode === "confirm" ? { pending: "Проверяем код…", timeoutMs: 25_000 } : {});
+        }, nextMode === "confirm" ? "Не удалось проверить код. Проверьте интернет и попробуйте ещё раз." : "Не удалось выполнить запрос. Попробуйте ещё раз.",
+        nextMode === "confirm" ? { pending: "Проверяем код…", timeoutMs: 25_000 } : {});
       };
 
       const google = document.getElementById("websiteGoogleLogin");

@@ -248,6 +248,10 @@ Seedance 2.5 · Редактирование|Seedance 2.5 · Video Edit|Seedance
 Вход через Telegram выполнен|Signed in with Telegram|Has iniciado sesión con Telegram
 Не удалось войти через Telegram|Could not sign in with Telegram|No se pudo iniciar sesión con Telegram
 Войти через Telegram|Sign in with Telegram|Iniciar sesión con Telegram
+Продолжить с Яндекс ID|Continue with Yandex ID|Continuar con Yandex ID
+Продолжить с VK ID|Continue with VK ID|Continuar con VK ID
+Нет подключения к интернету. Проверьте соединение и попробуйте ещё раз.|No internet connection. Check your connection and try again.|Sin conexión a internet. Comprueba tu conexión e inténtalo de nuevo.
+Не удалось открыть вход. Попробуйте ещё раз.|Could not open sign-in. Try again.|No se pudo abrir el inicio de sesión. Inténtalo de nuevo.
 Баланс, покупки и история будут доступны и в Mini App, и в браузере.|Use the same balance, purchases and history in the Mini App and your browser.|Usa el mismo saldo, compras e historial en la Mini App y en tu navegador.
 REDAKTOP не получает ваш пароль от Telegram.|REDAKTOP does not receive your Telegram password.|REDAKTOP no recibe tu contraseña de Telegram.
 Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegador
@@ -296,10 +300,12 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
 Код из письма|Code from your email|Código del correo electrónico
 Подтвердите пароль|Repeat password|Repite la contraseña
 Пароли не совпадают.|Passwords do not match.|Las contraseñas no coinciden.
-Уже есть код?|Already have a code?|¿Ya tienes un código?
+Отправляем код. Как только письмо придёт, введите его.|Sending the code. Enter it as soon as the email arrives.|Enviando el código. Introdúcelo cuando recibas el correo.
+Ответ сервера задерживается. Если письмо уже пришло, введите код или запросите новый.|The server response is delayed. If the email has arrived, enter the code or request a new one.|El servidor tarda en responder. Si ya recibiste el correo, introduce el código o solicita otro.
+Не удалось отправить код. Проверьте данные и попробуйте ещё раз.|Could not send the code. Check your details and try again.|No se pudo enviar el código. Comprueba los datos e inténtalo de nuevo.
+Изменить данные|Edit details|Cambiar datos
 Отправляем код…|Sending code…|Enviando código…
 Проверяем код…|Verifying code…|Verificando código…
-Нет ответа от сервера. Проверьте интернет и почту. Если код уже пришёл, нажмите «Уже есть код?».|No response from the server. Check your internet connection and email. If you already received a code, select “Already have a code?”.|El servidor no responde. Comprueba tu conexión y tu correo. Si ya recibiste un código, pulsa «¿Ya tienes un código?».
 Не удалось проверить код. Проверьте интернет и попробуйте ещё раз.|Could not verify the code. Check your internet connection and try again.|No se pudo verificar el código. Comprueba tu conexión e inténtalo de nuevo.
 Не удалось отправить код. Проверьте подключение и попробуйте ещё раз.|Could not send the code. Check your connection and try again.|No se pudo enviar el código. Comprueba tu conexión e inténtalo de nuevo.
 Подтвердить код|Verify code|Verificar código
@@ -360,7 +366,7 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
     [/^(\d+) (токен(?:а|ов)?)$/, n => `${n} ${n === "1" ? "token" : "tokens"}`, n => `${n} ${n === "1" ? "token" : "tokens"}`],
   ];
 
-  let language = "en";
+  let language = "ru";
   function translate(source) {
     if (language === "ru" || !source) return source;
     const text = source.trim();
