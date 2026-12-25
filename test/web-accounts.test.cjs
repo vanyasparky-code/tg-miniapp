@@ -184,11 +184,12 @@ test("custom checkout HTTP body reaches server pricing without allowing price ov
     const q=new URL(result.body.payment_url).searchParams;
     assert.equal(q.get("IsTest"),"1");
     assert.equal(JSON.parse(decodeURIComponent(q.get("Receipt"))).items[0].sum,tokens*2.5);
-    assert.equal(q.get("SuccessUrl2"),"https://redaktop.pro/api/payment-return");
-    assert.equal(q.get("FailUrl2"),"https://redaktop.pro/api/payment-return");
+    for(const key of ["SuccessUrl2","FailUrl2","SuccessUrl2Method","FailUrl2Method"])assert.equal(q.has(key),false);
+    const signatureBase=`${q.get("MerchantLogin")}:${q.get("OutSum")}:${q.get("InvId")}:${q.get("Receipt")}:test-one:Shp_paymentId=${q.get("Shp_paymentId")}:Shp_paymentType=tokens`;
+    assert.equal(q.get("SignatureValue"),require("node:crypto").createHash("md5").update(signatureBase).digest("hex"));
   }
-  // Verified Telegram init_data (mocked identity resolver) keeps provider defaults,
-  // but a website bearer session for a Telegram account returns to the website.
+  // Both verified Mini App and browser bearer checkouts use the proven
+  // provider-default return configuration; injected destinations are ignored.
   context.writeIdentity=async()=>({id:"telegram-user"});
   const mini=await request({...base,tokens:1,init_data:"signed-telegram-fixture"});
   const miniQuery=new URL(mini.body.payment_url).searchParams;
@@ -196,8 +197,10 @@ test("custom checkout HTTP body reaches server pricing without allowing price ov
   assert.equal(miniQuery.has("FailUrl2"),false);
   const webTelegram=await request({...base,tokens:1,return_url:"https://untrusted.invalid/",success_url:"https://untrusted.invalid/"});
   const webTelegramQuery=new URL(webTelegram.body.payment_url).searchParams;
-  assert.equal(webTelegramQuery.get("SuccessUrl2"),"https://redaktop.pro/api/payment-return");
-  assert.equal(webTelegramQuery.get("FailUrl2"),"https://redaktop.pro/api/payment-return");
+  assert.equal(webTelegramQuery.has("SuccessUrl2"),false);
+  assert.equal(webTelegramQuery.has("FailUrl2"),false);
+  assert.equal(webTelegramQuery.has("return_url"),false);
+  assert.equal(webTelegramQuery.has("success_url"),false);
   for(const tokens of [0,-1,1.5,"1",100001]){
     assert.equal((await request({...base,tokens})).status,400);assert.equal(row,null);
   }
@@ -646,24 +649,14 @@ test("VK purchase status is scoped to the verified account and returns no paymen
 });
 
 
-test("browser token checkout signs fixed SuccessUrl2 and FailUrl2 according to Robokassa ReturnURL",()=>{
+test("token checkout retains original Robokassa link and signature even if passed an old web flag",()=>{
   const {context}=workerFixture(undefined,{ROBOKASSA_MERCHANT_LOGIN:"demo",ROBOKASSA_PASSWORD1:"test-one",ROBOKASSA_PASSWORD2:"test-two",ROBOKASSA_TEST:"1"});
   const crypto=require("node:crypto");
-  const checkout=context.createRobokassaTokenPaymentUrl({id:"test-id",tokens:1,amount_rub:2.5,robokassa_inv_id:"123"},"ru",true);
-  const q=new URL(checkout.paymentUrl).searchParams;
-  assert.equal(q.get("SuccessUrl2"),"https://redaktop.pro/api/payment-return");
-  assert.equal(q.get("FailUrl2"),"https://redaktop.pro/api/payment-return");
-  assert.equal(q.get("SuccessUrl2Method"),"POST");
-  assert.equal(q.get("FailUrl2Method"),"POST");
-  const signed=`demo:2.50:123:${q.get("Receipt")}:https%3A%2F%2Fredaktop.pro%2Fapi%2Fpayment-return:POST:https%3A%2F%2Fredaktop.pro%2Fapi%2Fpayment-return:POST:test-one:Shp_paymentId=test-id:Shp_paymentType=tokens`;
-  assert.equal(q.get("SignatureValue"),crypto.createHash("md5").update(signed).digest("hex"));
-  assert.match(checkout.paymentUrl,/SuccessUrl2=https%3A%2F%2Fredaktop\.pro%2Fapi%2Fpayment-return&SuccessUrl2Method=POST/);
-  assert.equal(q.get("Shp_paymentType"),"tokens");
-  // No ResultURL/signature/receipt behavior for legacy Telegram is modified.
-  const legacy=new URL(context.createRobokassaTokenPaymentUrl({id:"test-id",tokens:1,amount_rub:2.5,robokassa_inv_id:"123"},"ru",false).paymentUrl).searchParams;
-  assert.equal(legacy.has("SuccessUrl2"),false);
-  assert.equal(legacy.has("FailUrl2"),false);
-  assert.equal(legacy.get("Receipt"),q.get("Receipt"));
+  const payment={id:"test-id",tokens:1,amount_rub:2.5,robokassa_inv_id:"123"};
+  const q=new URL(context.createRobokassaTokenPaymentUrl(payment,"ru",true).paymentUrl).searchParams;
+  for(const key of ["SuccessUrl2","FailUrl2","SuccessUrl2Method","FailUrl2Method"])assert.equal(q.has(key),false);
+  assert.equal(q.get("SignatureValue"),crypto.createHash("md5").update(`demo:2.50:123:${q.get("Receipt")}:test-one:Shp_paymentId=test-id:Shp_paymentType=tokens`).digest("hex"));
+  assert.equal(context.createRobokassaTokenPaymentUrl(payment,"ru",true).paymentUrl,context.createRobokassaTokenPaymentUrl(payment,"ru",false).paymentUrl);
 });
 test("payment return never trusts provider-shaped parameters and only redirects to the clean store",async()=>{
   const {context}=workerFixture();
