@@ -1,4 +1,17 @@
 (function () {
+  // Limit only the email confirmation HTTP calls. Other Auth, Storage and API requests keep their existing behavior.
+  window.redaktopWebsiteAuthFetch = async function (input, init = {}) {
+    const url = new URL(typeof input === "string" || input instanceof URL ? input : input.url, location.origin);
+    if (!/\/auth\/v1\/(signup|verify|resend)$/.test(url.pathname)) return fetch(input, init);
+    const controller = new AbortController();
+    const previous = init.signal || (typeof input === "object" && input?.signal);
+    const propagateAbort = () => controller.abort(previous?.reason);
+    if (previous?.aborted) propagateAbort();
+    else previous?.addEventListener?.("abort", propagateAbort, { once: true });
+    const timeout = setTimeout(() => controller.abort(), 20_000);
+    try { return await fetch(input, { ...init, signal: controller.signal }); }
+    finally { clearTimeout(timeout); previous?.removeEventListener?.("abort", propagateAbort); }
+  };
   window.createWebsiteAuth = function ({ auth, openModal, closeModal, onSession, platformSignOut, telegramSignIn, socialBase, loadProviders = async () => ({}) }) {
     let revision = 0;
     let session = null;
@@ -81,6 +94,7 @@
             ${needsEmail ? `<label><span>Электронная почта</span><input class="input" type="email" name="email" autocomplete="email" ${confirming ? "readonly" : ""} required></label>` : ""}
             ${confirming ? '<label><span>Код из письма</span><input class="input" type="text" name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" minlength="6" maxlength="10" required></label>' : ""}
             ${needsPassword ? `<label><span>${mode === "recovery" ? "Новый пароль" : "Пароль"}</span><input class="input" type="password" name="password" autocomplete="${mode === "sign-in" ? "current-password" : "new-password"}" ${mode === "sign-in" ? "" : 'minlength="8"'} required></label>` : ""}
+            ${mode === "sign-up" ? '<label><span>Подтвердите пароль</span><input class="input" type="password" name="passwordConfirmation" autocomplete="new-password" minlength="8" aria-describedby="websiteAuthMessage" required></label>' : ""}
             <p class="auth-message" id="websiteAuthMessage" role="status" hidden></p>
             <button type="submit" class="button primary full">${buttonText}</button>
             ${mode === "sign-in" || mode === "sign-up" ? Object.entries(socialNames).map(([id, name]) =>
@@ -90,6 +104,7 @@
             <div class="auth-links">
               ${mode === "sign-in" ? '<button type="button" data-auth-mode="sign-up">Создать аккаунт</button><button type="button" data-auth-mode="reset">Забыли пароль?</button><button type="button" id="websiteTelegramLogin">Войти через Telegram</button>' : ""}
               ${confirming ? '<button type="button" id="websiteResendCode">Отправить код повторно</button><button type="button" data-auth-mode="sign-up">Изменить почту</button>' : ""}
+              ${mode === "sign-up" ? '<button type="button" data-auth-mode="confirm">Уже есть код?</button>' : ""}
               ${mode === "sign-up" || mode === "reset" || confirming ? '<button type="button" data-auth-mode="sign-in">Вернуться ко входу</button>' : ""}
             </div>
           </form>`,
@@ -117,14 +132,22 @@
         resendButton.textContent = wait > 0 ? "Повторная отправка через минуту" : "Отправить код повторно";
         if (wait > 0) resendTimer = setTimeout(refreshResend, wait);
       }
-      const run = async (action, fallback) => {
+      const run = async (action, fallback, { pending = "", timeoutMs = 0 } = {}) => {
         if (busy || !isCurrent()) return;
         busy = true;
+        let deadline;
+        let expired = false;
+        const active = () => !expired && isCurrent();
         const buttons = [...form.querySelectorAll("button")];
         buttons.forEach(button => { button.disabled = true; });
-        report("");
+        report(pending);
         try {
-          await action();
+          const operation = action(active);
+          if (timeoutMs) {
+            await Promise.race([operation, new Promise((_, reject) => {
+              deadline = setTimeout(() => { expired = true; reject(new Error("Auth request timed out")); }, timeoutMs);
+            })]);
+          } else await operation;
         } catch (error) {
           if (isCurrent()) {
             const message = confirming && error.code === "otp_expired"
@@ -133,6 +156,7 @@
             report(message, true);
           }
         } finally {
+          clearTimeout(deadline);
           busy = false;
           buttons.forEach(button => { button.disabled = false; });
           refreshResend();
@@ -142,18 +166,25 @@
         refreshResend();
         resendButton.onclick = () => {
           if (nextResend(email) > Date.now()) return;
-          return run(async () => {
+          return run(async active => {
             postponeResend(email);
             const { error } = await auth.resend({ type: "signup", email, options: { emailRedirectTo: callbackUrl() } });
             if (error) throw error;
-            if (isCurrent()) report("Если почта ещё не подтверждена, мы отправили новый код.");
-          }, "Не удалось отправить код. Попробуйте ещё раз позже.");
+            if (active()) report("Если почта ещё не подтверждена, мы отправили новый код.");
+          }, "Не удалось отправить код. Проверьте подключение и попробуйте ещё раз.", { pending: "Отправляем код…", timeoutMs: 25_000 });
         };
         form.elements.namedItem("otp")?.focus();
       }
 
       form.querySelectorAll("[data-auth-mode]").forEach(button => {
-        button.onclick = () => show(button.dataset.authMode, "", emailInput?.value || "");
+        button.onclick = () => {
+          const address = emailInput?.value.trim() || "";
+          if (button.dataset.authMode === "confirm" && (!address || emailInput.reportValidity?.() === false)) {
+            report("Проверьте адрес электронной почты.", true);
+            return;
+          }
+          show(button.dataset.authMode, "", address);
+        };
       });
       form.querySelector("#websiteTelegramLogin")?.addEventListener("click", telegramSignIn);
       for (const id of Object.keys(socialNames)) {
@@ -165,7 +196,17 @@
         event.preventDefault();
         const credentials = { email: emailInput?.value.trim(), password: form.elements.namedItem("password")?.value };
         const token = form.elements.namedItem("otp")?.value.trim();
-        return run(async () => {
+        const repeat = form.elements.namedItem("passwordConfirmation");
+        if (nextMode === "sign-up") {
+          if (credentials.password !== repeat?.value) {
+            repeat?.setAttribute?.("aria-invalid", "true");
+            report("Пароли не совпадают.", true);
+            repeat?.focus();
+            return;
+          }
+          repeat?.removeAttribute?.("aria-invalid");
+        }
+        return run(async active => {
           let result;
           if (nextMode === "sign-in") result = await auth.signInWithPassword(credentials);
           if (nextMode === "sign-up") {
@@ -180,7 +221,7 @@
           }
           if (nextMode === "reset") result = await auth.resetPasswordForEmail(credentials.email, { redirectTo: callbackUrl(true) });
           if (nextMode === "recovery") result = await auth.updateUser({ password: credentials.password });
-          if (!isCurrent()) return;
+          if (!active()) return;
           if (result.error) {
             if (nextMode === "sign-in" && result.error.code === "email_not_confirmed") {
               show("confirm", "Введите код из письма или запросите новый.", credentials.email);
@@ -198,9 +239,10 @@
           } else {
             if (result.data?.session) await updateSession(result.data.session);
             if (nextMode === "confirm") resendAfter.delete(emailKey(email));
-            if (isCurrent()) closeModal();
+            if (active()) closeModal();
           }
-        }, "Не удалось выполнить запрос. Попробуйте ещё раз.");
+        }, nextMode === "sign-up" ? "Нет ответа от сервера. Проверьте интернет и почту. Если код уже пришёл, нажмите «Уже есть код?»." : nextMode === "confirm" ? "Не удалось проверить код. Проверьте интернет и попробуйте ещё раз." : "Не удалось выполнить запрос. Попробуйте ещё раз.",
+        nextMode === "sign-up" ? { pending: "Отправляем код…", timeoutMs: 25_000 } : nextMode === "confirm" ? { pending: "Проверяем код…", timeoutMs: 25_000 } : {});
       };
 
       const google = document.getElementById("websiteGoogleLogin");

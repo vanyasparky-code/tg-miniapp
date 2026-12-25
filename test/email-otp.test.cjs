@@ -68,9 +68,57 @@ function fixture(auth, { initialUrl = 'https://redaktop.pro/?template=gift_under
     clockAdvance,
   };
 }
-function startSignup(f) { f.website.show('sign-up'); f.set('email', sampleEmail); f.set('password', samplePassword); }
+function startSignup(f) { f.website.show('sign-up'); f.set('email', sampleEmail); f.set('password', samplePassword); f.set('passwordConfirmation', samplePassword); }
 
 const asPlain = value => JSON.parse(JSON.stringify(value));
+
+test('signup requires matching password confirmation before making a request; login is unchanged', async () => {
+  let calls = 0;
+  const f = fixture({ signUp: async payload => { calls++; assert.equal('passwordConfirmation' in payload, false); return ok({ session: null }); } });
+  startSignup(f);
+  assert.match(f.body, /name="passwordConfirmation" autocomplete="new-password" minlength="8"/);
+  f.set('passwordConfirmation', 'Different-password');
+  await f.submit(); assert.equal(calls, 0); assert.equal(f.message.error, true); assert.match(f.message.textContent, /не совпадают/);
+  f.set('passwordConfirmation', samplePassword); await f.submit(); assert.equal(calls, 1);
+  f.website.show('sign-in'); assert.doesNotMatch(f.body, /passwordConfirmation/);
+});
+
+test('pending signup has a visible timeout, restores buttons and allows entry of a delivered code', async () => {
+  let finish;
+  const f = fixture({ signUp: () => new Promise(resolve => { finish = resolve; }) });
+  startSignup(f);
+  const pending = f.submit();
+  assert.match(f.message.textContent, /Отправляем код/);
+  assert.ok(f.form.querySelectorAll('button').every(b => b.disabled));
+  f.clockAdvance(25000); await pending;
+  assert.match(f.message.textContent, /Нет ответа от сервера/);
+  assert.equal(f.message.error, true); assert.ok(f.form.querySelectorAll('button').every(b => !b.disabled));
+  f.switchMode('confirm'); assert.equal(f.title, 'Подтвердите почту');
+  finish(ok({ session: null })); await Promise.resolve();
+  assert.equal(f.title, 'Подтвердите почту'); assert.equal(f.closeCount, 0);
+});
+
+test('email Auth fetch deadline aborts only signup/verify/resend and is wired to production SDK', async () => {
+  let timeouts = [], observed = [];
+  const context = vm.createContext({ window: {}, URL, location: { origin: 'https://redaktop.pro' }, AbortController,
+    setTimeout(fn, delay) { const t = { fn, delay, cleared: false }; timeouts.push(t); return t; }, clearTimeout(t) { if(t)t.cleared = true; },
+    fetch: (input, config) => { observed.push([input, config]);
+      if (!config.signal) return Promise.resolve('passthrough');
+      return new Promise((resolve,reject) => config.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true }));
+    },
+  });
+  vm.runInContext(code, context);
+  const request = context.window.redaktopWebsiteAuthFetch;
+  assert.equal(await request('https://auth.example.invalid/auth/v1/token'), 'passthrough');
+  assert.equal(await request('https://auth.example.invalid/storage/v1/object'), 'passthrough');
+  assert.equal(timeouts.length, 0);
+  for (const action of ['signup', 'verify', 'resend']) {
+    const pending = request(`https://auth.example.invalid/auth/v1/${action}`, {method:'POST'});
+    assert.equal(timeouts.at(-1).delay, 20000); assert.equal(observed.at(-1)[1].signal.aborted, false);
+    timeouts.at(-1).fn(); await assert.rejects(pending,/aborted/); assert.equal(timeouts.at(-1).cleared,true);
+  }
+  assert.match(fs.readFileSync(path.join(root,'index.html'),'utf8'), /global:\{fetch:window.redaktopWebsiteAuthFetch\}/);
+});
 
 test('signup shows an OTP input; verification uses same email and actual returned session', async () => {
   const requests = [];
@@ -180,6 +228,7 @@ test('real Supabase SDK posts signup and numeric verify without PKCE callback, s
   assert.equal(requests[0].path, '/auth/v1/signup');
   assert.equal(requests[0].data.email, sampleEmail);
   assert.equal(requests[0].data.password, samplePassword);
+  assert.equal('passwordConfirmation' in requests[0].data, false);
   assert.equal(requests[1].path, '/auth/v1/verify');
   assert.deepEqual(requests[1].data, { email: sampleEmail, token: '012345', type: 'email', gotrue_meta_security: {} });
   assert.equal((await auth.getSession()).data.session.user.id, session.user.id);

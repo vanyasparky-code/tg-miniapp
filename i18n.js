@@ -294,6 +294,14 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
 Создать аккаунт|Create account|Crear cuenta
 Подтвердите почту|Verify your email|Verifica tu correo
 Код из письма|Code from your email|Código del correo electrónico
+Подтвердите пароль|Repeat password|Repite la contraseña
+Пароли не совпадают.|Passwords do not match.|Las contraseñas no coinciden.
+Уже есть код?|Already have a code?|¿Ya tienes un código?
+Отправляем код…|Sending code…|Enviando código…
+Проверяем код…|Verifying code…|Verificando código…
+Нет ответа от сервера. Проверьте интернет и почту. Если код уже пришёл, нажмите «Уже есть код?».|No response from the server. Check your internet connection and email. If you already received a code, select “Already have a code?”.|El servidor no responde. Comprueba tu conexión y tu correo. Si ya recibiste un código, pulsa «¿Ya tienes un código?».
+Не удалось проверить код. Проверьте интернет и попробуйте ещё раз.|Could not verify the code. Check your internet connection and try again.|No se pudo verificar el código. Comprueba tu conexión e inténtalo de nuevo.
+Не удалось отправить код. Проверьте подключение и попробуйте ещё раз.|Could not send the code. Check your connection and try again.|No se pudo enviar el código. Comprueba tu conexión e inténtalo de nuevo.
 Подтвердить код|Verify code|Verificar código
 Отправить код повторно|Resend code|Reenviar código
 Повторная отправка через минуту|Resend available in a minute|Puedes reenviar en un minuto
