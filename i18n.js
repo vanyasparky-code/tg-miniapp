@@ -148,6 +148,8 @@ Telegram не подключён|Telegram is not connected|Telegram no está con
 Пополнить|Top up|Recargar
 Поддержка|Support|Ayuda
 Пополнение|Top up|Recarga
+Пополнение баланса|Top up balance|Recarga de saldo
+Пополнить баланс|Top up balance|Recargar saldo
 Пакеты токенов|Token packs|Paquetes de tokens
 Чем больше пакет, тем ниже стоимость токена.|Larger packs cost less per token.|Cuanto más grande el paquete, menos cuesta cada token.
 Тектоник|Tecktonik|Tecktonik
