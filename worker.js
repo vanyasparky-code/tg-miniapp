@@ -10,6 +10,7 @@ const ffmpegPath = require("ffmpeg-static");
 const ffprobePath = require("ffprobe-static").path;
 const sharp = require("sharp");
 const holiday = require("./holiday-template.cjs");
+const santa = require("./santa-template.cjs");
 const { retailQuote } = require("./deploy/firstvds/admin/pricing.cjs");
 const { checkBody, starsMatch, exactAmount, checkImage } = require("./guards.cjs");
 const { lookupPaidTokenPayment, createTokenPaymentReconciler } = require("./robokassa-reconcile.cjs");
@@ -236,6 +237,7 @@ const POPSTAR_PERFORMER_ONLY_PROMPT =
   `${POPSTAR_IDENTITY_PROMPT} Keep the original bald, bearded security guard dressed in black completely unchanged in every shot, including his face, body, clothing, position, walking, gestures, timing, and interaction with the performer. At approximately 15 seconds, the original security guard must catch the mobile phone thrown backward by the person from image 1, preserving the original catching motion and timing. Do not apply image 1 to the security guard or to any party guest.`;
 
 function getTemplateRequiredPhotoCount(template, templateOptions = {}) {
+  if(template?.slug===santa.SLUG)return 0;
   if (template?.slug === "popstar" && templateOptions?.keep_guard === true) {
     return 1;
   }
@@ -293,6 +295,7 @@ const SUPPORT_URL =
 const CHANNEL_URL = "https://t.me/neuro_video_repeat";
 const BOT_WELCOME_IMAGE_URL = `${MINI_APP_URL}/assets/redaktop-logo.png`;
 const BUILT_IN_TEMPLATE_ROWS = Object.freeze([
+  Object.freeze(santa.row(Math.ceil(wanPricing({workflow:"i2v",maxVideos:0},0,santa.MIN_SECONDS,santa.RESOLUTION).priceTokens * MIN_EFFECTIVE_TOKEN_VALUE_RUB))),
   Object.freeze(holiday.row("https://redaktop.pro", Math.ceil(holiday.PRICE_TOKENS * MIN_EFFECTIVE_TOKEN_VALUE_RUB))),
   Object.freeze({
     slug: "rap_in_car",
@@ -705,6 +708,10 @@ async function higgsfieldRequest(pathname, options = {}) {
 
   const text = await response.text();
 
+  if (options.privateInput && !response.ok) {
+    throw new Error(`Higgsfield API ${response.status}`);
+  }
+
   if (debug) {
     console.log("HIGGSFIELD RESPONSE STATUS:", response.status);
   }
@@ -721,7 +728,7 @@ async function higgsfieldRequest(pathname, options = {}) {
         throw new Error(`Higgsfield API ${response.status}: ${text}`);
       }
 
-      throw new Error(`Higgsfield returned non-JSON response: ${text}`);
+      throw new Error(options.privateInput ? "Higgsfield returned a non-JSON response" : `Higgsfield returned non-JSON response: ${text}`);
     }
   }
 
@@ -776,11 +783,12 @@ function extractResultUrl(result) {
   );
 }
 
-async function createGeneration(modelId, payload) {
+async function createGeneration(modelId, payload, { privateInput = false } = {}) {
   const result = await higgsfieldRequest(modelId, {
     method: "POST",
     body: payload,
-    debug: {
+    privateInput,
+    debug: privateInput ? null : {
       photoModelId: modelId,
       payload,
     },
@@ -803,13 +811,15 @@ async function createGeneration(modelId, payload) {
 async function pollGeneration(
   generationId,
   statusUrl = null,
-  timeoutMs = HIGGSFIELD_POLL_TIMEOUT_MS
+  timeoutMs = HIGGSFIELD_POLL_TIMEOUT_MS,
+  { privateInput = false } = {}
 ) {
   const startedAt = Date.now();
 
   while (Date.now() - startedAt < timeoutMs) {
     const result = await higgsfieldRequest(
-      statusUrl || `/requests/${encodeURIComponent(generationId)}/status`
+      statusUrl || `/requests/${encodeURIComponent(generationId)}/status`,
+      { privateInput }
     );
     const status = result?.status || result?.data?.status;
 
@@ -827,7 +837,7 @@ async function pollGeneration(
         );
       }
 
-      console.log("result_url", resultUrl);
+      if (!privateInput) console.log("result_url", resultUrl);
 
       return resultUrl;
     }
@@ -839,7 +849,7 @@ async function pollGeneration(
       status === "canceled" ||
       status === "cancelled"
     ) {
-      const detail = extractHiggsfieldError(result);
+      const detail = privateInput ? null : extractHiggsfieldError(result);
       throw new Error(
         `Higgsfield generation ${generationId} failed with status ${status}${
           detail ? `: ${detail}` : ""
@@ -2964,6 +2974,7 @@ async function processSeedanceEditTemplateOrder(order, template) {
 }
 
 async function processHolidayTemplateOrder(order) {
+  const isSanta=order.template_slug===santa.SLUG;
   const { error: processingError } = await supabase.from("orders").update({
     status: "processing", updated_at: new Date().toISOString(),
   }).eq("id", order.id);
@@ -2972,10 +2983,14 @@ async function processHolidayTemplateOrder(order) {
   let requestId = order.provider_request_id;
   let statusUrl = order.provider_status_url;
   if (!requestId) {
-    const photoUrls = await orderPhotoUrlsForProvider(order);
-    const roomDimensions = order.template_options?.room_dimensions || await checkImage(photoUrls[0], GENJUTSU_MAX_IMAGE_BYTES, sharp);
-    const payload = holiday.payload("https://redaktop.pro", photoUrls, {...order.template_options, room_dimensions: roomDimensions});
-    const request = await createGeneration(holiday.MODEL, payload);
+    let payload;
+    if(isSanta)payload=santa.payload(order.template_options);
+    else{
+      const photoUrls = await orderPhotoUrlsForProvider(order);
+      const roomDimensions = order.template_options?.room_dimensions || await checkImage(photoUrls[0], GENJUTSU_MAX_IMAGE_BYTES, sharp);
+      payload=holiday.payload("https://redaktop.pro", photoUrls, {...order.template_options, room_dimensions: roomDimensions});
+    }
+    const request = await createGeneration(isSanta?santa.MODEL:holiday.MODEL, payload, { privateInput: isSanta });
     requestId = request.generationId;
     statusUrl = request.statusUrl;
     const { error } = await supabase.from("orders").update({
@@ -2984,7 +2999,7 @@ async function processHolidayTemplateOrder(order) {
     }).eq("id", order.id);
     if (error) throw new Error(`Holiday request save failed: ${error.message}`);
   }
-  const videoUrl = await pollGeneration(requestId, statusUrl, GENJUTSU_POLL_TIMEOUT_MS);
+  const videoUrl = await pollGeneration(requestId, statusUrl, GENJUTSU_POLL_TIMEOUT_MS, { privateInput: isSanta });
   const { error } = await supabase.from("orders").update({
     status: "completed", video_url: videoUrl, error_message: null,
     updated_at: new Date().toISOString(),
@@ -3062,7 +3077,7 @@ async function processOrder(order) {
     throw new Error(`Template not found: ${order.template_slug}`);
   }
 
-  if (template.generation_mode === "happy_wan_gift_template") {
+  if (template.generation_mode === "happy_wan_gift_template" || template.slug===santa.SLUG) {
     await processHolidayTemplateOrder(order);
     return;
   }
@@ -4910,6 +4925,11 @@ async function getPlatformCatalog() {
       publicTemplate.video_variants = RAP_IN_STUDIO_VIDEO_VARIANTS;
     }
 
+    if(template.slug===santa.SLUG){
+      publicTemplate.category="new_year";
+      publicTemplate.price_tokens_by_duration=Object.fromEntries(Array.from({length:santa.MAX_SECONDS-santa.MIN_SECONDS+1},(_,i)=>{const d=i+santa.MIN_SECONDS;return [d,wanPricing({workflow:"i2v",maxVideos:0},0,d,santa.RESOLUTION).priceTokens]}));
+      publicTemplate.price_tokens_by_resolution={[santa.RESOLUTION]:publicTemplate.price_tokens_by_duration[santa.MIN_SECONDS]};
+    }
     if (template.slug === holiday.SLUG) {
       publicTemplate.category = "new_year";
       const currentHoliday = holiday.row("https://redaktop.pro", Math.ceil(holiday.PRICE_TOKENS * MIN_EFFECTIVE_TOKEN_VALUE_RUB));
@@ -4960,6 +4980,7 @@ function getTemplateTokenPrice(
   resolution = "480p",
   templateOptions = {}
 ) {
+  if(template?.slug===santa.SLUG)return wanPricing({workflow:"i2v",maxVideos:0},0,templateOptions.duration||santa.MIN_SECONDS,santa.RESOLUTION).priceTokens;
   if (template?.slug === holiday.SLUG) return holiday.PRICE_TOKENS;
   if (template?.generation_mode === "happy_wan_gift_template") {
     return wanPricing({workflow:"reference_to_video",maxVideos:10},0,15,resolution).priceTokens;
@@ -5032,7 +5053,11 @@ async function createPaidPlatformOrder(
 ) {
   const user = await upsertPlatformUser(telegramUser);
   let normalizedPhotoUrls;
-  if (telegramUser.authUserId) {
+  const normalizedSlug = String(templateSlug || "").trim();
+  if(normalizedSlug===santa.SLUG){
+    if(!Array.isArray(photoUrls)||photoUrls.length!==0)throw createHttpError("Фотографии не требуются",400,"INVALID_PHOTOS");
+    normalizedPhotoUrls=[];
+  } else if (telegramUser.authUserId) {
     if (!Array.isArray(photoUrls) || photoUrls.length < 1 || photoUrls.length > 10) {
       throw createHttpError("Add between 1 and 10 photos.", 400, "INVALID_PHOTOS");
     }
@@ -5041,7 +5066,6 @@ async function createPaidPlatformOrder(
     normalizedPhotoUrls = normalizeUploadedPhotoUrls(photoUrls).map(url=>
       normalizeUploadedMediaUrl(url,"Фото",telegramUser.id));
   }
-  const normalizedSlug = String(templateSlug || "").trim();
   const { data: template, error: templateError } = await supabase
     .from("templates")
     .select("*")
@@ -5056,7 +5080,10 @@ async function createPaidPlatformOrder(
     throw createHttpError("Шаблон больше недоступен", 404, "TEMPLATE_NOT_FOUND");
   }
 
+  let santaOptions;
+  if(template.slug===santa.SLUG){try{santaOptions=santa.validate(requestedTemplateOptions)}catch(error){throw createHttpError(error.message,400,"INVALID_GREETING")}}
   const templateOptions =
+    template.slug===santa.SLUG ? santaOptions :
     template.slug === "rap_in_car"
       ? { rapper_outfit: requestedTemplateOptions?.rapper_outfit === true }
       : template.slug === "rap_in_studio"
@@ -5130,7 +5157,7 @@ async function createPaidPlatformOrder(
     ...(telegramUser.authUserId ? { app_user_id: user.id } : {}),
     telegram_user_id: user.telegram_user_id,
     template_slug: template.slug,
-    original_photo_url: normalizedPhotoUrls[0],
+    original_photo_url: template.slug===santa.SLUG?santa.cover:normalizedPhotoUrls[0],
     original_photo_urls: normalizedPhotoUrls,
     selected_resolution: selectedResolution,
     template_options: templateOptions,

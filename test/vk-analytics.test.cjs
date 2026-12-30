@@ -107,3 +107,5 @@ test("initial decline hides prompt and cross-tab decision closes non-explicit pr
   const f=fixture();f.decline();f.tracker.markReady();assert.equal(f.container().hidden,true);assert.equal(f.scripts.length,0);
   const crossTab=fixture();crossTab.storage.setItem('redaktop_vk_analytics_v1','no');crossTab.storageEvent();crossTab.tracker.markReady();assert.equal(crossTab.container().hidden,true);assert.equal(crossTab.scripts.length,0);
 });
+
+ test("consented Santa greeting landing is tracked without passing child name or message",async()=>{const f=fixture({href:"https://redaktop.pro/?template=ded_moroz_greeting&rb_clickid=click123&utm_campaign=ny"});f.accept();f.tracker.markReady();f.tracker.recordCheckout(payment);f.setStatus("paid");await f.tracker.poll();assert.ok(f.win._tmr.some(x=>x.type==="pageView"));assert.ok(f.win._tmr.some(x=>x.goal==="purchase"));for(const row of f.win._tmr)assert.equal(row.url,"https://redaktop.pro/?template=ded_moroz_greeting&rb_clickid=click123"); assert.equal(safeAddress("https://redaktop.pro/?template=ded_moroz_greeting&child_name=private"),null)});
