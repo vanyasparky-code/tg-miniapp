@@ -1,12 +1,32 @@
 (function () {
+  // Keep ru, en and es entries together for new template copy; see test/template-i18n.test.cjs.
   const entries = `
-Новый год|Merry christmas|Merry christmas
+Новый год|New Year|Año Nuevo
 Своё количество токенов|Custom token amount|Cantidad personalizada de tokens
 Рассчитываем минимальное пополнение…|Calculating minimum top-up…|Calculando recarga mínima…
 Минимум временно недоступен. Попробуйте позже.|Minimum temporarily unavailable. Please try again later.|El mínimo no está disponible temporalmente. Inténtalo más tarde.
 Без скидки|No discount|Sin descuento
 Купить токены|Buy tokens|Comprar tokens
 Подарок под ёлку|A Gift Under the Tree|Un regalo bajo el árbol
+Именное поздравление от Деда Мороза|Personalized Santa Greeting|Saludo personalizado de Papá Noel
+Именное новогоднее видеопоздравление. Введите имя ребёнка и свой текст.|A personalized New Year video greeting with your child's name and message.|Un saludo de Año Nuevo en vídeo con el nombre de tu hijo y tu mensaje.
+Дед Мороз или Санта тайно оставит ваш подарок под ёлкой. 15 секунд волшебства в вашей комнате.|Ded Moroz or Santa secretly leaves your gift under the tree. Fifteen seconds of magic in your own room.|Ded Moroz o Papá Noel deja tu regalo en secreto bajo el árbol. Quince segundos de magia en tu propia habitación.
+Повторите энергичный танец вдвоём на большой сцене.|Recreate an energetic dance duet on a big stage.|Recrea un dúo de baile lleno de energía en un gran escenario.
+Запишите студийный рэп-перформанс со своими героями.|Create a studio rap performance starring your own characters.|Crea una actuación de rap en el estudio con tus propios protagonistas.
+Станьте главным героем звёздной вечеринки.|Be the star of a celebrity party.|Conviértete en la estrella de una fiesta de famosos.
+Станьте героями драматичной истории о любви и зомби.|Star in a dramatic story about love and zombies.|Protagoniza una historia dramática de amor y zombis.
+Замените четырёх героев ролика своими фотографиями.|Replace the four characters in the clip with your own photos.|Sustituye a los cuatro protagonistas del vídeo con tus propias fotos.
+Замените героев трендового танца фотографиями двух людей и питомца.|Recreate a trending dance with photos of two people and a pet.|Recrea un baile viral con fotos de dos personas y una mascota.
+Введите имя ребёнка|Enter the child's name|Introduce el nombre del niño o la niña
+Введите текст поздравления|Enter your greeting|Escribe tu felicitación
+Например, Маша|For example, Emily|Por ejemplo, Lucía
+С Новым годом! Пусть сбудутся твои мечты!|Happy New Year! May all your dreams come true!|¡Feliz Año Nuevo! ¡Que se cumplan tus sueños!
+Расчётная длительность|Estimated duration|Duración estimada
+Введите имя и текст поздравления.|Enter a name and a greeting.|Introduce un nombre y una felicitación.
+Введите корректное имя и поздравление|Enter a valid name and greeting|Introduce un nombre y una felicitación válidos
+Фото не нужно — образ Деда Мороза уже готов.|No photo needed. Santa is already in the video.|No hace falta subir fotos. Papá Noel ya aparece en el vídeo.
+Фотографии не требуются|No photos needed|No hacen falta fotos
+Для детского поздравления используйте доброжелательный праздничный текст.|Use a friendly holiday message for the child's greeting.|Usa un mensaje festivo y amable para la felicitación infantil.
 Выберите персонажа|Choose your character|Elige tu personaje
 Славянский Дед Мороз|Slavic Ded Moroz|Ded Moroz eslavo
 Санта Клаус|Santa Claus|Papá Noel
@@ -374,6 +394,12 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
 
   const messages = new Map(entries.map(([ru, en, es]) => [ru, { en, es }]));
   const patterns = [
+    [/^(\d+)\/(\d+) символов$/, (n,max) => `${n}/${max} characters`, (n,max) => `${n}/${max} caracteres`],
+    [/^Введите имя ребёнка, не больше (\d+) символов\.$/, max => `Enter the child's name, up to ${max} characters.`, max => `Introduce el nombre, con un máximo de ${max} caracteres.`],
+    [/^Введите текст поздравления: от 1 до (\d+) символов, без ссылок\.$/, max => `Enter a greeting of 1–${max} characters, without links.`, max => `Escribe una felicitación de 1 a ${max} caracteres, sin enlaces.`],
+    [/^Поздравление не помещается в (\d+) секунд\. Сократите текст\.$/, max => `This greeting won't fit in ${max} seconds. Shorten it.`, max => `La felicitación no cabe en ${max} segundos. Acorta el texto.`],
+    [/^Подарки: (\d+) из (\d+)$/, (n,max) => `Gifts: ${n} of ${max}`, (n,max) => `Regalos: ${n} de ${max}`],
+    [/^Подарок (\d+)$/, n => `Gift ${n}`, n => `Regalo ${n}`],
     [/^Отправить новый код через (\d+) с$/, n => `Resend code in ${n}s`, n => `Reenviar código en ${n} s`],
     [/^Осталось примерно (\d+:\d{2})$/, clock => `About ${clock} remaining`, clock => `Quedan unos ${clock}`],
     [/^Добавьте (\d+) (?:фото|фотографии)$/, n => `Add ${n} photo${n === "1" ? "" : "s"}`, n => `Añade ${n} foto${n === "1" ? "" : "s"}`],

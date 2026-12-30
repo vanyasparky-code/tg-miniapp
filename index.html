@@ -136,7 +136,7 @@
               <label class="field-label" for="santaName">Введите имя ребёнка</label><input class="select" id="santaName" type="text" maxlength="24" placeholder="Например, Маша" autocomplete="off"/>
               <label class="field-label" for="santaMessage">Введите текст поздравления</label><textarea class="select" id="santaMessage" rows="5" maxlength="315" style="resize:vertical;min-height:110px;padding:12px;line-height:1.45" placeholder="С Новым годом! Пусть сбудутся твои мечты!"></textarea>
               <p class="upload-note" id="santaLength">0/315 символов</p>
-              <div class="pricing-box" aria-live="polite"><div class="pricing-box-head"><span>Расчётная длительность</span><strong id="santaDuration">—</strong></div><p id="santaScript" dir="auto">[имя]!</p><p id="santaValidation" role="status">Введите имя и текст поздравления.</p></div>
+              <div class="pricing-box" aria-live="polite"><div class="pricing-box-head"><span>Расчётная длительность</span><strong id="santaDuration">—</strong></div><p id="santaScript" dir="auto" data-no-i18n hidden></p><p id="santaValidation" role="status">Введите имя и текст поздравления.</p></div>
             </div><div class="field full" id="referenceField"><span class="field-label">Ваши фотографии</span><div class="template-photo-rules" id="templatePhotoRules"></div><button class="reference-guide-button" type="button" id="photoGuideButton"><span><i data-lucide="circle-help"></i>Как получить идеальное видео?</span><i data-lucide="chevron-right"></i></button><label class="upload-zone" for="photoInput"><input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp" multiple/><span class="upload-content"><span class="quick-icon"><i data-lucide="upload"></i></span><strong id="uploadTitle">Добавьте 3 фотографии</strong><span id="uploadCaption">Порядок фотографий важен</span></span></label><div class="file-grid" id="fileGrid"></div></div>
             <div class="field full" id="templateOptionsField" hidden><span class="field-label">Дополнительно</span><label class="template-option" for="rapperOutfitOption"><input id="rapperOutfitOption" type="checkbox"/><span class="template-option-check"><i data-lucide="check"></i></span><span class="template-option-copy"><strong>Переодеть в рэп-одежду</strong><small>Добавим каждому герою уникальный образ и украшения.</small></span></label></div>
             <div class="field full" id="templateResolutionField"><label class="field-label" for="templateResolutionSelect">Качество видео</label><select class="select" id="templateResolutionSelect"></select></div>
@@ -300,7 +300,9 @@
       if(!name||!message)return;
       const greeting=window.SantaGreeting;
       document.getElementById("santaLength").textContent=message.value.length+"/"+greeting.TEXT_MAX+" символов";
-      document.getElementById("santaScript").textContent=greeting.dialogue(name.value.trim()||"[имя]",message.value);
+      const preview=document.getElementById("santaScript"),enteredName=name.value.trim(),enteredMessage=message.value.trim();
+      preview.textContent=enteredName?greeting.dialogue(enteredName,enteredMessage).trim():enteredMessage;
+      preview.hidden=!preview.textContent;
       let opts=null,errorText="";
       try{opts=window.SantaGreeting.validate({child_name:name.value,greeting_text:message.value})}catch(error){errorText=error.message}
       document.getElementById("santaDuration").textContent=opts?opts.duration+" сек.":"—";
