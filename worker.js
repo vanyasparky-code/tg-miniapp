@@ -4927,6 +4927,7 @@ async function getPlatformCatalog() {
 
     if(template.slug===santa.SLUG){
       publicTemplate.category="new_year";
+      publicTemplate.description=santa.description;
       publicTemplate.price_tokens_by_duration=Object.fromEntries(Array.from({length:santa.MAX_SECONDS-santa.MIN_SECONDS+1},(_,i)=>{const d=i+santa.MIN_SECONDS;return [d,wanPricing({workflow:"i2v",maxVideos:0},0,d,santa.RESOLUTION).priceTokens]}));
       publicTemplate.price_tokens_by_resolution={[santa.RESOLUTION]:publicTemplate.price_tokens_by_duration[santa.MIN_SECONDS]};
     }
