@@ -1,6 +1,6 @@
 (function(root,factory){const value=factory();if(typeof module==="object"&&module.exports)module.exports=value;else root.SantaGreeting=value})(typeof globalThis==="object"?globalThis:this,function(){
   "use strict";
-  const SLUG="ded_moroz_greeting",NAME_MAX=24,TEXT_MAX=315,MIN_SECONDS=6,MAX_SECONDS=45;
+  const SLUG="ded_moroz_greeting",NAME_MAX=24,TEXT_MAX=315,MIN_SECONDS=5,MAX_SECONDS=45;
   const clean=value=>typeof value==="string"?value.normalize("NFC").trim().replace(/\s+/gu," "):"";
   const dialogue=(name,message)=>clean(name)+"! "+clean(message);
   function estimate(name,message){

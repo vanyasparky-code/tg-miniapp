@@ -133,6 +133,7 @@
             <div class="field full" id="studioVariantField" hidden><span class="field-label">Вариант видео</span><div class="studio-format-selector" id="studioVariantSelector" role="group" aria-label="Формат видео"><button class="studio-format-option active" type="button" data-studio-variant="horizontal" aria-pressed="true"><i data-lucide="monitor"></i>Горизонтальный</button><button class="studio-format-option" type="button" data-studio-variant="vertical" aria-pressed="false"><i data-lucide="smartphone"></i>Вертикальный</button></div></div>
             <div class="field full" id="holidayOptionsField" hidden><label class="field-label" for="holidayCharacter">Выберите персонажа</label><select class="select" id="holidayCharacter"><option value="ded_moroz">Славянский Дед Мороз</option><option value="santa">Санта Клаус</option></select><p class="upload-note">Персонаж уже добавлен. Загрузите комнату и от 1 до 5 подарков.</p><label class="field-label" for="holidayCamera">Движение камеры</label><select class="select" id="holidayCamera"><option value="static">Статично</option><option value="handheld">Скрытая съёмка с рук</option></select><p class="upload-note">15 секунд. Формат видео — по фото комнаты.</p></div>
             <div class="field full" id="santaGreetingField" hidden>
+              <div class="pricing-box" id="santaTrialBanner" role="status" hidden><div class="pricing-box-head"><span id="santaTrialTitle"></span><strong id="santaTrialCost"></strong></div><p id="santaTrialHint"></p></div>
               <label class="field-label" for="santaName">Введите имя ребёнка</label><input class="select" id="santaName" type="text" maxlength="24" placeholder="Например, Маша" autocomplete="off"/>
               <label class="field-label" for="santaMessage">Введите текст поздравления</label><textarea class="select" id="santaMessage" rows="5" maxlength="315" style="resize:vertical;min-height:110px;padding:12px;line-height:1.45" placeholder="С Новым годом! Пусть сбудутся твои мечты!"></textarea>
               <p class="upload-note" id="santaLength">0/315 символов</p>
@@ -284,12 +285,57 @@
     function scrollHomeTemplates(direction){const strip=document.getElementById("homeTemplates"),cardElement=strip?.querySelector(".template-card");if(!strip)return;const distance=(cardElement?.getBoundingClientRect().width||260)+14;strip.scrollBy({left:direction*distance,behavior:"smooth"})}
     function renderTemplates(){const filtered=state.templates.filter(t=>state.filter==="all"||(state.filter==="new_year"?(t.category==="new_year"||t.slug==="gift_under_tree"||t.slug==="ded_moroz_greeting"):templateType(t)===state.filter)),empty=`<div class="empty" style="grid-column:1/-1"><div><i data-lucide="layout-grid"></i><strong>Здесь скоро появятся шаблоны</strong></div></div>`;const holiday=state.templates.filter(t=>t.category==="new_year"||t.slug==="gift_under_tree"),trending=state.templates.filter(t=>!holiday.includes(t));document.getElementById("homeTemplates").innerHTML=trending.length?trending.map(card).join(""):empty;document.getElementById("homeHolidaySection").hidden=!holiday.length;document.getElementById("homeHolidayTemplates").innerHTML=holiday.map(card).join("");document.getElementById("allTemplates").innerHTML=filtered.length?filtered.map(card).join(""):empty;previews.disconnect();document.querySelectorAll(".template-card video").forEach(video=>previews.observe(video));icons();requestAnimationFrame(updateHomeCarouselButtons)}
     function populateSelect(){const s=document.getElementById("templateSelect");s.innerHTML=state.templates.map(t=>`<option value="${esc(t.slug)}">${esc(templateTitle(t))}</option>`).join("");if(state.template)s.value=state.template.slug}
-    function updateTemplatePrice(){const resolution=document.getElementById("templateResolutionSelect")?.value||"480p";document.getElementById("summaryResolution").textContent=resolution;document.getElementById("summaryPrice").textContent=selectedTemplateCost()||"—";refreshGenerateButton()}
+    function updateTemplatePrice(){const resolution=document.getElementById("templateResolutionSelect")?.value||"480p";document.getElementById("summaryResolution").textContent=resolution;document.getElementById("summaryPrice").textContent=freeSantaQuote()?"0":selectedTemplateCost()||"—";refreshGenerateButton()}
     const keepPopstarGuard=()=>state.template?.slug==="popstar"&&document.getElementById("keepPopstarGuardOption")?.checked===true;
     const hasRapperOutfitOption=()=>["rap_in_car","rap_in_studio"].includes(state.template?.slug);
     function setStudioVariant(variant){if(state.template?.slug!=="rap_in_studio")return;state.studioVariant=variant==="vertical"?"vertical":"horizontal";const selected=activeStudioVariant(),video=document.getElementById("summaryVideo");document.querySelectorAll("[data-studio-variant]").forEach(button=>{const active=button.dataset.studioVariant===state.studioVariant;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active))});video.pause();video.src=selected?.source_video_url||state.template.source_video_url||state.template.preview_video_url||"";video.poster=state.studioVariant==="horizontal"?templateImage(state.template,Math.max(0,state.templates.indexOf(state.template))):"";video.load();document.getElementById("summaryRatio").textContent=selected?.aspect_ratio||state.template.aspect_ratio||"16:9";updateTemplatePrice()}
     function holidaySelected(){return state.template?.slug==="gift_under_tree"}
     function santaSelected(){return state.template?.slug==="ded_moroz_greeting"}
+    let santaTrialStatus=null,santaTrialIdentity="",santaTrialLoad=null,santaTrialRetry=null;
+    function trialState(){
+      if(!hasAuth())return "guest";
+      return santaTrialIdentity===identityKey()?santaTrialStatus:null;
+    }
+    function canRetrySantaTrial(opts){
+      return opts&&santaTrialRetry?.identity===identityKey()&&santaTrialRetry.line===JSON.stringify(opts);
+    }
+    function freeSantaQuote(opts=santaOptions()){
+      return Boolean(opts)&&opts.duration===window.SantaGreeting.MIN_SECONDS&&
+        (["guest","available"].includes(trialState())||canRetrySantaTrial(opts));
+    }
+    function renderSantaTrial(){
+      const banner=document.getElementById("santaTrialBanner");
+      if(!banner||!santaSelected())return;
+      const status=trialState(),opts=santaOptions(),available=["guest","available"].includes(status)||canRetrySantaTrial(opts);
+      banner.hidden=false;
+      document.getElementById("santaTrialTitle").textContent=available?"Первая генерация 5 секунд — бесплатно":status==="pending"?"Бесплатное поздравление готовится":status==="used"?"Бесплатное поздравление уже использовано":status==="unknown"?"Не удалось проверить бесплатный запуск. Обновите страницу.":"Проверяем доступность бесплатного запуска…";
+      document.getElementById("santaTrialCost").textContent=available?"0 токенов":"";
+      document.getElementById("santaTrialHint").textContent=available
+        ? (opts?.duration>5?"Для бесплатного ролика сократите текст. Пример: С Новым годом!":"Пример короткого текста: С Новым годом!")
+        : status==="pending"||status==="used"?"Для новых заказов действует обычная цена.":"";
+    }
+    async function loadSantaTrial(){
+      if(!santaSelected()||!hasAuth())return;
+      const identity=identityKey();
+      if(santaTrialLoad?.identity===identity)return santaTrialLoad.promise;
+      const request={identity};
+      santaTrialLoad=request;
+      request.promise=(async()=>{
+        try{
+          const result=await apiRequest("/api/santa-trial",{method:"POST",body:{init_data:telegramInitData}});
+          if(identity===identityKey()){
+            santaTrialIdentity=identity;
+            santaTrialStatus=["available","pending","used"].includes(result.status)?result.status:null;
+          }
+        }catch{
+          if(identity===identityKey()){santaTrialIdentity=identity;santaTrialStatus="unknown";}
+        }finally{
+          if(santaTrialLoad===request)santaTrialLoad=null;
+          if(identity===identityKey()&&santaSelected()){renderSantaTrial();updateTemplatePrice();}
+        }
+      })();
+      return request.promise;
+    }
     function santaOptions(){
       if(!santaSelected())return null;
       const child_name=document.getElementById("santaName").value,greeting_text=document.getElementById("santaMessage").value;
@@ -307,6 +353,7 @@
       try{opts=window.SantaGreeting.validate({child_name:name.value,greeting_text:message.value})}catch(error){errorText=error.message}
       document.getElementById("santaDuration").textContent=opts?opts.duration+" сек.":"—";
       document.getElementById("santaValidation").textContent=errorText||"Фото не нужно — образ Деда Мороза уже готов.";
+      renderSantaTrial();
       updateTemplatePrice();
     }
     function requiredTemplatePhotos(){return santaSelected()?0:keepPopstarGuard()?1:Math.max(1,Number(state.template?.required_photo_count||1))}
@@ -324,9 +371,20 @@
       if(summaryResolutionRow)summaryResolutionRow.hidden=santa;
       document.getElementById("templateResolutionField").hidden=custom||state.template?.slug==="gift_under_tree"||santa;
     }
-    function selectTemplate(slug,go=true){const t=state.templates.find(x=>x.slug===slug)||state.templates[0];if(!t)return;state.template=t;syncTemplateOptions();document.getElementById("holidayCamera").value="static";document.getElementById("holidayCharacter").value=window.RedaktopI18n?.language==="ru"?"ded_moroz":"santa";state.studioVariant="horizontal";state.files=[];document.getElementById("photoInput").value="";const i=Math.max(0,state.templates.indexOf(t)),video=document.getElementById("summaryVideo"),outfitOption=document.getElementById("rapperOutfitOption"),guardOption=document.getElementById("keepPopstarGuardOption");document.getElementById("templateSelect").value=t.slug;outfitOption.checked=false;guardOption.checked=false;video.pause();video.poster=templateImage(t,i);video.src=t.source_video_url||t.preview_video_url||"";video.load();const hasPreview=Boolean(t.source_video_url||t.preview_video_url);document.getElementById("templateVideoWrap").hidden=!hasPreview;const still=document.getElementById("templateStill");still.hidden=hasPreview;still.src=templateImage(t,i);document.getElementById("photoGuideButton").hidden=t.slug==="gift_under_tree";document.querySelector(".template-video-label").hidden=!hasPreview;document.querySelector(".template-video-hint").hidden=!hasPreview;document.getElementById("summaryVideoPlay").hidden=!hasPreview;video.controls=hasPreview;document.getElementById("summaryTitle").textContent=templateTitle(t);document.getElementById("summaryRatio").textContent=(t.slug==="gift_under_tree"?"По фото комнаты":t.aspect_ratio||"9:16");renderTemplatePhotoRequirements();const resolutions=Array.isArray(t.available_resolutions)&&t.available_resolutions.length?t.available_resolutions:[t.resolution||"480p"],resolutionSelect=document.getElementById("templateResolutionSelect");resolutionSelect.innerHTML=resolutions.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join("");resolutionSelect.value=resolutions.includes("480p")?"480p":resolutions[0];if(t.slug==="rap_in_studio")setStudioVariant("horizontal");else updateTemplatePrice();if(santaSelected())syncSantaGreeting();if(go)navigate("create","template")}
+    function selectTemplate(slug,go=true){const t=state.templates.find(x=>x.slug===slug)||state.templates[0];if(!t)return;state.template=t;syncTemplateOptions();document.getElementById("holidayCamera").value="static";document.getElementById("holidayCharacter").value=window.RedaktopI18n?.language==="ru"?"ded_moroz":"santa";state.studioVariant="horizontal";state.files=[];document.getElementById("photoInput").value="";const i=Math.max(0,state.templates.indexOf(t)),video=document.getElementById("summaryVideo"),outfitOption=document.getElementById("rapperOutfitOption"),guardOption=document.getElementById("keepPopstarGuardOption");document.getElementById("templateSelect").value=t.slug;outfitOption.checked=false;guardOption.checked=false;video.pause();video.poster=templateImage(t,i);video.src=t.source_video_url||t.preview_video_url||"";video.load();const hasPreview=Boolean(t.source_video_url||t.preview_video_url);document.getElementById("templateVideoWrap").hidden=!hasPreview;const still=document.getElementById("templateStill");still.hidden=hasPreview;still.src=templateImage(t,i);document.getElementById("photoGuideButton").hidden=t.slug==="gift_under_tree";document.querySelector(".template-video-label").hidden=!hasPreview;document.querySelector(".template-video-hint").hidden=!hasPreview;document.getElementById("summaryVideoPlay").hidden=!hasPreview;video.controls=hasPreview;document.getElementById("summaryTitle").textContent=templateTitle(t);document.getElementById("summaryRatio").textContent=(t.slug==="gift_under_tree"?"По фото комнаты":t.aspect_ratio||"9:16");renderTemplatePhotoRequirements();const resolutions=Array.isArray(t.available_resolutions)&&t.available_resolutions.length?t.available_resolutions:[t.resolution||"480p"],resolutionSelect=document.getElementById("templateResolutionSelect");resolutionSelect.innerHTML=resolutions.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join("");resolutionSelect.value=resolutions.includes("480p")?"480p":resolutions[0];if(t.slug==="rap_in_studio")setStudioVariant("horizontal");else updateTemplatePrice();if(santaSelected()){syncSantaGreeting();void loadSantaTrial();}if(go)navigate("create","template")}
     async function loadTemplates(){try{const catalog=await fetch(API_BASE_URL+"/api/catalog",{signal:AbortSignal.timeout(10000)}).then(response=>{if(!response.ok)throw new Error("Catalog unavailable");return response.json()});state.templates=sortTemplatesNewestFirst(Array.isArray(catalog.templates)&&catalog.templates.length?catalog.templates:DEFAULT_TEMPLATES);if(Array.isArray(catalog.token_packages)&&catalog.token_packages.length){PACKAGES=catalog.token_packages.map(remote=>{const local=PACKAGES.find(item=>item.tokens===Number(remote.tokens))||{};return{...local,id:remote.id,tokens:Number(remote.tokens),basePrice:Number(remote.base_price_rub),price:Number(remote.price_rub),discount:Number(remote.discount_percent),featured:Number(remote.discount_percent)===10}});renderPackages()}configureCustomTokens(catalog.custom_token_package);state.template=state.templates.find(t=>t.slug===requested)||state.templates[0]||null;renderTemplates();populateSelect();updateCustomPrice();if(state.template)selectTemplate(state.template.slug,false);if(requested&&state.template)navigate("create","template")}catch(apiError){console.error("LOAD API CATALOG ERROR:",apiError);toast("Каталог временно недоступен. Обновите страницу.");}}
-    function refreshGenerateButton(){const buttons=document.querySelectorAll(".template-generate-button"),cost=selectedTemplateCost(),insufficient=cost&&state.balance<cost;document.getElementById("mobileSummaryPrice").textContent=cost||"—";buttons.forEach(button=>{button.disabled=santaSelected()&&(!santaOptions()||!cost);const price=button.id==="mobileGenerateButton"&&cost?` · <span class="template-token-dot"></span>${cost}`:"";button.innerHTML=insufficient?`<i data-lucide="wallet-cards"></i>Пополнить и создать${price}`:`<i data-lucide="sparkles"></i>Создать${price}`});icons()}
+    function refreshGenerateButton(){
+      const buttons=document.querySelectorAll(".template-generate-button"),opts=santaOptions();
+      const free=freeSantaQuote(opts),cost=free?0:selectedTemplateCost(),insufficient=cost&&state.balance<cost;
+      document.getElementById("mobileSummaryPrice").textContent=free?"0":cost||"—";
+      for(const button of buttons){
+        button.disabled=templateSubmitting||santaSelected()&&(!opts||(!cost&&!free)||opts.duration===5&&hasAuth()&&[null,"unknown"].includes(trialState()));
+        const price=button.id==="mobileGenerateButton"&&(cost||free)?` · <span class="template-token-dot"></span>${cost}`:"";
+        const label=free?"Создать бесплатно":insufficient?"Пополнить и создать":"Создать";
+        button.innerHTML=`<i data-lucide="${insufficient?"wallet-cards":"sparkles"}"></i>${label}${price}`;
+      }
+      icons();
+    }
     function optionMarkup(items){return items.map(item=>{const value=Array.isArray(item)?item[0]:item,label=Array.isArray(item)?item[1]:item;return `<option value="${esc(value)}">${esc(label)}</option>`}).join("")}
     const customModel=()=>CUSTOM_MODELS[state.customType]?.[document.getElementById("modelSelect").value]||null;
     let quoteRevision=0;
@@ -538,7 +596,64 @@
       }
       return urls;
     }
-    async function createOrder(){if(!state.template){toast("Выберите шаблон");return}const santaInput=santaSelected()?santaOptions():null;if(santaSelected()&&!santaInput){toast("Введите корректное имя и поздравление");return}if(!await ensureAuthenticated())return;await loadAccount();const required=selectedTemplateCost(),requiredPhotos=requiredTemplatePhotos();if(state.balance<required){insufficientBalanceModal(required);return}if(holidaySelected()?state.files.length<2||state.files.length>6:state.files.length!==requiredPhotos){toast(holidaySelected()?"Добавьте фото комнаты и от 1 до 5 фото подарков":`Добавьте ровно ${requiredPhotos} фото в указанном порядке`);return}const buttons=document.querySelectorAll(".template-generate-button");buttons.forEach(button=>{button.disabled=true;button.textContent="Загружаем фото..."});try{const urls=santaSelected()?[]:await uploadPhotos(state.files);buttons.forEach(button=>button.textContent="Создаём заказ...");const order=await apiRequest("/api/orders",{method:"POST",body:{init_data:telegramInitData,template_slug:state.template.slug,photo_urls:urls,resolution:document.getElementById("templateResolutionSelect").value,template_options:santaInput||{character:document.getElementById("holidayCharacter").value,camera:document.getElementById("holidayCamera").value,rapper_outfit:hasRapperOutfitOption()&&document.getElementById("rapperOutfitOption").checked,keep_guard:keepPopstarGuard(),video_orientation:state.template.slug==="rap_in_studio"?state.studioVariant:undefined}}});state.balance=Number(order.balance_tokens??state.balance);applyUser();state.files=[];document.getElementById("photoInput").value="";renderFiles();toast(`Заказ создан. Списано ${formatTokens(order.charged_tokens)}`);navigate("history")}catch(error){console.error("CREATE ORDER ERROR:",error);if(error?.code==="INSUFFICIENT_BALANCE"||error?.status===402){state.balance=Number(error?.details?.balance_tokens??state.balance);applyUser();insufficientBalanceModal(Number(error?.details?.required_tokens||required));return}toast(error?.message||"Не удалось создать заказ")}finally{buttons.forEach(button=>button.disabled=false);refreshGenerateButton()}}
+    let templateSubmitting=false;
+    async function createOrder(){
+      if(templateSubmitting)return;
+      const template=state.template,santaInput=santaSelected()?santaOptions():null;
+      if(!template){toast("Выберите шаблон");return}
+      if(santaSelected()&&!santaInput){toast("Введите корректное имя и поздравление");return}
+      const wantsFree=freeSantaQuote(santaInput);
+      templateSubmitting=true;
+      refreshGenerateButton();
+      try{
+        if(!await ensureAuthenticated())return;
+        await loadAccount();
+        if(santaInput)await loadSantaTrial();
+        if(state.template!==template||santaInput&&JSON.stringify(santaOptions())!==JSON.stringify(santaInput))return;
+        if(wantsFree&&!canRetrySantaTrial(santaInput)&&trialState()!=="available"){
+          toast("Бесплатный запуск уже использован или выполняется");
+          return;
+        }
+        if(!wantsFree&&santaInput?.duration===5&&trialState()==="available"){
+          toast("Доступна бесплатная генерация. Проверьте стоимость и нажмите «Создать» ещё раз.");
+          return;
+        }
+        const required=wantsFree?0:selectedTemplateCost(),requiredPhotos=requiredTemplatePhotos();
+        if(state.balance<required){insufficientBalanceModal(required);return}
+        if(holidaySelected()?state.files.length<2||state.files.length>6:state.files.length!==requiredPhotos){
+          toast(holidaySelected()?"Добавьте фото комнаты и от 1 до 5 фото подарков":`Добавьте ровно ${requiredPhotos} фото в указанном порядке`);return;
+        }
+        const urls=santaInput?[]:await uploadPhotos(state.files);
+        const resolution=document.getElementById("templateResolutionSelect").value;
+        const templateOptions=santaInput||{character:document.getElementById("holidayCharacter").value,camera:document.getElementById("holidayCamera").value,rapper_outfit:hasRapperOutfitOption()&&document.getElementById("rapperOutfitOption").checked,keep_guard:keepPopstarGuard(),video_orientation:template.slug==="rap_in_studio"?state.studioVariant:undefined};
+        if(wantsFree&&!canRetrySantaTrial(santaInput)){
+          santaTrialRetry={identity:identityKey(),line:JSON.stringify(santaInput),id:crypto.randomUUID()};
+        }
+        const order=await apiRequest("/api/orders",{method:"POST",body:{
+          init_data:telegramInitData,template_slug:template.slug,photo_urls:urls,resolution,template_options:templateOptions,
+          ...(wantsFree?{free_trial:true,request_id:santaTrialRetry.id}:{}),
+        }});
+        if(wantsFree){
+          santaTrialRetry=null;
+          santaTrialIdentity=identityKey();santaTrialStatus="pending";
+        }
+        if(santaInput)vkTracking.recordGeneration?.(order.order_id);
+        state.balance=Number(order.balance_tokens??state.balance);
+        applyUser();state.files=[];document.getElementById("photoInput").value="";renderFiles();
+        toast(wantsFree?"Бесплатное поздравление поставлено в очередь":`Заказ создан. Списано ${formatTokens(order.charged_tokens)}`);
+        navigate("history");
+      }catch(error){
+        console.error("CREATE ORDER ERROR:",error);
+        if(error?.code==="TRIAL_UNAVAILABLE"){
+          santaTrialRetry=null;await loadSantaTrial();
+        }
+        if(error?.code==="INSUFFICIENT_BALANCE"||error?.status===402){
+          state.balance=Number(error?.details?.balance_tokens??state.balance);
+          applyUser();insufficientBalanceModal(Number(error?.details?.required_tokens||selectedTemplateCost()));return;
+        }
+        toast(error?.message||"Не удалось создать заказ");
+      }finally{templateSubmitting=false;if(santaSelected())renderSantaTrial();updateTemplatePrice()}
+    }
     const statusClass=(s)=>s==="completed"?"paid":s==="video_ready_locked"?"ready":s==="failed"?"failed":"processing";
     const historyItem=(id,kind)=>state.historyOrders.find(item=>String(item.id)===String(id)&&String(item.kind||"template")===String(kind||"template"));
     function historyTitle(order){if(order?.title)return order.title;const template=state.templates.find(item=>item.slug===order?.template_slug);if(template)return templateTitle(template);if(order?.template_slug==="dance_with_dog")return "Танец с собачкой";return "Видео REDAKTOP"}
@@ -653,6 +768,7 @@
       state.balance=Number(account?.balance_tokens||0);
       if(account?.registration_created===true)vkTracking.recordRegistration();
       applyUser();
+      void loadSantaTrial();
     }
     function clearTelegramSession(){
       webSessionToken="";
@@ -660,6 +776,7 @@
     }
     function clearAccount(){
       tgUser=null;platformUserId=null;telegramUserId=null;accountEmail="";state.balance=0;
+      santaTrialStatus=null;santaTrialIdentity="";santaTrialRetry=null;
       state.files=[];state.customImages=[];state.presets=[];state.presetsLoaded=false;
       document.getElementById("photoInput").value="";
       document.getElementById("customImageInput").value="";

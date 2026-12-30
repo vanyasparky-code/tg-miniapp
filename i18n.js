@@ -9,6 +9,19 @@
 Купить токены|Buy tokens|Comprar tokens
 Подарок под ёлку|A Gift Under the Tree|Un regalo bajo el árbol
 Именное поздравление от Деда Мороза|Personalized Santa Greeting|Saludo personalizado de Papá Noel
+Первая генерация 5 секунд — бесплатно|Your first 5-second video is free|Tu primer vídeo de 5 segundos es gratis
+Создать бесплатно|Create for free|Crear gratis
+Пример короткого текста: С Новым годом!|Short example: Happy New Year!|Ejemplo breve: ¡Feliz año!
+Для бесплатного ролика сократите текст. Пример: С Новым годом!|Shorten your greeting for the free video. Example: Happy New Year!|Acorta tu felicitación para el vídeo gratis. Ejemplo: ¡Feliz año!
+Проверяем доступность бесплатного запуска…|Checking free video availability…|Comprobando si el vídeo gratis está disponible…
+Не удалось проверить бесплатный запуск. Обновите страницу.|Could not check free video availability. Reload the page.|No se pudo comprobar la disponibilidad del vídeo gratis. Recarga la página.
+Бесплатное поздравление готовится|Your free video is being prepared|Estamos preparando tu vídeo gratis
+Бесплатное поздравление уже использовано|You’ve already used your free video|Ya has usado tu vídeo gratis
+Для новых заказов действует обычная цена.|New orders use the standard price.|Los pedidos nuevos tienen el precio habitual.
+Бесплатный запуск уже использован или выполняется|Your free video has already been used or is in progress|Tu vídeo gratis ya se usó o está en curso
+Бесплатный запуск доступен только на 5 секунд|The free video is available for 5-second greetings only|El vídeo gratis solo está disponible para felicitaciones de 5 segundos
+Доступна бесплатная генерация. Проверьте стоимость и нажмите «Создать» ещё раз.|A free video is available. Review the price and select Create again.|Hay un vídeo gratis disponible. Revisa el precio y pulsa Crear de nuevo.
+Бесплатное поздравление поставлено в очередь|Your free greeting is queued|Tu felicitación gratis está en cola
 Именное новогоднее видеопоздравление. Введите имя ребёнка и свой текст.|A personalized New Year video greeting with your child's name and message.|Un saludo de Año Nuevo en vídeo con el nombre de tu hijo y tu mensaje.
 Дед Мороз или Санта тайно оставит ваш подарок под ёлкой. 15 секунд волшебства в вашей комнате.|Ded Moroz or Santa secretly leaves your gift under the tree. Fifteen seconds of magic in your own room.|Ded Moroz o Papá Noel deja tu regalo en secreto bajo el árbol. Quince segundos de magia en tu propia habitación.
 Повторите энергичный танец вдвоём на большой сцене.|Recreate an energetic dance duet on a big stage.|Recrea un dúo de baile lleno de energía en un gran escenario.

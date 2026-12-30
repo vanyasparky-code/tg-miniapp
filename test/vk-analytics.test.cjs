@@ -65,6 +65,23 @@ test("cancelled or inaccessible payments cannot generate a purchase",async()=>{
   }
 });
 
+test("generation_success is queued only after a consented, server-claimed video",async()=>{
+  const f=fixture();f.tracker.markReady();
+  f.tracker.recordGeneration(payment);await f.tracker.poll();
+  assert.equal(f.requests.length,0);
+  f.accept();await new Promise(r=>setImmediate(r));
+  f.tracker.recordGeneration(payment);await new Promise(r=>setImmediate(r));
+  assert.deepEqual(f.requests.at(-1),["/api/analytics/generation-success",{method:"POST",body:{order_id:payment}}]);
+  assert.equal(f.win._tmr.filter(e=>e.goal==="generation_success").length,0);
+  f.win.location.href="https://redaktop.pro/";
+  f.setStatus("ready");
+  await f.tracker.poll();await f.tracker.poll();
+  const events=f.win._tmr.filter(e=>e.goal==="generation_success");
+  assert.equal(events.length,1);
+  assert.match(events[0].url,/rb_clickid=click_ABC/);
+  assert.ok(!JSON.stringify(events).includes(payment));
+});
+
 test("pending checkout survives clean reload and auth restoration; one paid event only across reloads",async()=>{
   const values=new Map();
   const id="12345678-9abc-4def-8123-123456789abc";

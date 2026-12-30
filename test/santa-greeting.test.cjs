@@ -11,13 +11,19 @@ test("the spoken line preserves the name and message across scripts",()=>{
     ["दीपा","नव वर्ष की शुभकामनाएँ!"],
   ]){
     const p=santa.payload({child_name:name,greeting_text:message,duration:1});
-    assert.ok(p.duration>=6&&p.duration<=45);
+    assert.ok(p.duration>=5&&p.duration<=45);
     assert.equal(p.generate_audio,true);
     assert.ok(p.prompt.includes(JSON.stringify(santa.dialogue(name,message))));
     assert.equal(p.resolution,"720p");
     assert.equal(p.aspect_ratio,"9:16");
     assert.equal(p.image_url,santa.cover);
   }
+});
+
+test("a short complete line fits the 5-second minimum; longer copy costs a longer duration",()=>{
+  assert.equal(santa.validate({child_name:"Маша",greeting_text:"С Новым годом!"}).duration,5);
+  assert.equal(santa.payload({child_name:"Маша",greeting_text:"С Новым годом!"}).duration,5);
+  assert.ok(santa.validate({child_name:"Маша",greeting_text:"С Новым годом! Пусть сбудутся все твои мечты!"}).duration>=6);
 });
 
 test("long greetings support exactly 45 seconds but neither limit can be overridden",()=>{

@@ -709,7 +709,9 @@ async function higgsfieldRequest(pathname, options = {}) {
   const text = await response.text();
 
   if (options.privateInput && !response.ok) {
-    throw new Error(`Higgsfield API ${response.status}`);
+    throw Object.assign(new Error(`Higgsfield API ${response.status}`), {
+      definitiveGenerationFailure: options.method === "POST" && [400,401,403,422].includes(response.status),
+    });
   }
 
   if (debug) {
@@ -829,9 +831,13 @@ async function pollGeneration(
     });
 
     if (status === "completed" || status === "succeeded") {
-      const resultUrl = extractResultUrl(result);
+      const genericUrl=extractResultUrl(result);
+      const resultUrl=privateInput
+        ? result?.video?.url||result?.data?.video?.url||result?.video_url||result?.data?.video_url||
+          (/\.mp4(?:[?#]|$)|\.webm(?:[?#]|$)/i.test(genericUrl||"")?genericUrl:null)
+        : genericUrl;
 
-      if (!resultUrl) {
+      if (!resultUrl||privateInput&&!/^https:\/\//i.test(resultUrl)) {
         throw new Error(
           `Higgsfield generation completed but result_url is missing: ${generationId}`
         );
@@ -850,11 +856,11 @@ async function pollGeneration(
       status === "cancelled"
     ) {
       const detail = privateInput ? null : extractHiggsfieldError(result);
-      throw new Error(
+      throw Object.assign(new Error(
         `Higgsfield generation ${generationId} failed with status ${status}${
           detail ? `: ${detail}` : ""
         }`
-      );
+      ), { definitiveGenerationFailure: !extractResultUrl(result) });
     }
 
     await sleep(HIGGSFIELD_POLL_INTERVAL_MS);
@@ -2975,10 +2981,19 @@ async function processSeedanceEditTemplateOrder(order, template) {
 
 async function processHolidayTemplateOrder(order) {
   const isSanta=order.template_slug===santa.SLUG;
-  const { error: processingError } = await supabase.from("orders").update({
-    status: "processing", updated_at: new Date().toISOString(),
-  }).eq("id", order.id);
-  if (processingError) throw new Error(`Holiday order update failed: ${processingError.message}`);
+  const trial=Boolean(order.santa_trial_state);
+  if(trial&&!order.provider_request_id){
+    const {data:claimed,error}=await supabase.from("orders").update({
+      status:"processing",santa_trial_state:"submitting",updated_at:new Date().toISOString(),
+    }).eq("id",order.id).eq("santa_trial_state","reserved").select("id").maybeSingle();
+    if(error)throw new Error("Trial dispatch claim failed");
+    if(!claimed)return;
+  } else {
+    const { error: processingError } = await supabase.from("orders").update({
+      status: "processing", updated_at: new Date().toISOString(),
+    }).eq("id", order.id);
+    if (processingError) throw new Error(`Holiday order update failed: ${processingError.message}`);
+  }
 
   let requestId = order.provider_request_id;
   let statusUrl = order.provider_status_url;
@@ -3000,11 +3015,16 @@ async function processHolidayTemplateOrder(order) {
     if (error) throw new Error(`Holiday request save failed: ${error.message}`);
   }
   const videoUrl = await pollGeneration(requestId, statusUrl, GENJUTSU_POLL_TIMEOUT_MS, { privateInput: isSanta });
-  const { error } = await supabase.from("orders").update({
+  const completion = supabase.from("orders").update({
     status: "completed", video_url: videoUrl, error_message: null,
+    ...(trial?{santa_trial_state:"used"}:{}),
     updated_at: new Date().toISOString(),
   }).eq("id", order.id);
+  const {data:completed,error}=trial
+    ? await completion.eq("santa_trial_state","submitting").select("id").maybeSingle()
+    : await completion;
   if (error) throw new Error(`Holiday result save failed: ${error.message}`);
+  if(trial&&!completed)return;
   try {
     await sendTelegramVideo(order.telegram_user_id, videoUrl);
     await supabase.from("orders").update({
@@ -3044,6 +3064,15 @@ async function processOrder(order) {
     await isUserSubscribedToChannel(order.telegram_user_id);
 
   if (!subscribed) {
+    if(order.santa_trial_state){
+      // Only a trial that has not been dispatched can be released at this stage.
+      if(order.santa_trial_state!=="reserved") return processHolidayTemplateOrder(order);
+      const {error}=await supabase.from("orders").update({
+        status:"subscription_required",santa_trial_state:"released",updated_at:new Date().toISOString(),
+      }).eq("id",order.id).eq("santa_trial_state","reserved");
+      if(error)throw new Error("Trial subscription check failed");
+      return;
+    }
     console.log("User is not subscribed, stopping order:", order.id);
 
     await sendSubscriptionRequiredMessage(
@@ -3646,7 +3675,7 @@ async function checkOrders() {
       .from("orders")
       .select("*")
       .or(
-        "status.in.(photo_uploaded,photo_ready),and(status.eq.processing,provider_request_id.not.is.null),and(status.eq.video_ready_locked,bot_message_sent.is.false),and(status.eq.video_ready_locked,bot_message_sent.is.null),and(status.eq.completed,paid.eq.true,bot_message_sent.is.false),and(status.eq.completed,paid.eq.true,bot_message_sent.is.null)"
+        "santa_trial_state.eq.reserved,status.in.(photo_uploaded,photo_ready),and(status.eq.processing,provider_request_id.not.is.null),and(status.eq.video_ready_locked,bot_message_sent.is.false),and(status.eq.video_ready_locked,bot_message_sent.is.null),and(status.eq.completed,paid.eq.true,bot_message_sent.is.false),and(status.eq.completed,paid.eq.true,bot_message_sent.is.null)"
       )
       .limit(1);
 
@@ -3664,6 +3693,18 @@ async function checkOrders() {
       try {
         await processOrder(order);
       } catch (error) {
+        if(order.santa_trial_state){
+          if(error.definitiveGenerationFailure){
+            const {error:releaseError}=await supabase.from("orders").update({
+              status:"failed",santa_trial_state:"released",error_message:"Greeting generation failed",
+              updated_at:new Date().toISOString(),
+            }).eq("id",order.id).eq("santa_trial_state","submitting").is("video_url",null);
+            if(releaseError)console.error("Trial release failed:",order.id);
+          } else {
+            console.error("Trial retained pending provider confirmation:",order.id);
+          }
+          continue;
+        }
         console.error("Order failed:", order.id, error.message);
 
         if (order.paid) {
@@ -4928,6 +4969,7 @@ async function getPlatformCatalog() {
     if(template.slug===santa.SLUG){
       publicTemplate.category="new_year";
       publicTemplate.description=santa.description;
+      publicTemplate.duration=santa.MIN_SECONDS;
       publicTemplate.price_tokens_by_duration=Object.fromEntries(Array.from({length:santa.MAX_SECONDS-santa.MIN_SECONDS+1},(_,i)=>{const d=i+santa.MIN_SECONDS;return [d,wanPricing({workflow:"i2v",maxVideos:0},0,d,santa.RESOLUTION).priceTokens]}));
       publicTemplate.price_tokens_by_resolution={[santa.RESOLUTION]:publicTemplate.price_tokens_by_duration[santa.MIN_SECONDS]};
     }
@@ -4974,6 +5016,25 @@ async function getOwnedAnalyticsPaymentStatus(identity, paymentId) {
   const { data: payment, error } = await supabase.from("token_payments").select("status").eq("id",paymentId).eq("user_id",owner.id).maybeSingle();
   if (error) throw new Error("Payment status unavailable");
   return { status: ["pending","paid","failed","cancelled"].includes(payment?.status) ? payment.status : "unavailable" };
+}
+
+const isOrderUuid=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+async function getSantaTrialEligibility(identity){
+  const user=await upsertPlatformUser(identity);
+  const {data,error}=await supabase.from("orders").select("santa_trial_state")
+    .eq("app_user_id",user.id).eq("template_slug",santa.SLUG)
+    .in("santa_trial_state",["reserved","submitting","used"]).maybeSingle();
+  if(error)throw new Error("Trial status unavailable");
+  return {status:data?.santa_trial_state==="used"?"used":data?"pending":"available"};
+}
+
+async function claimSantaGenerationGoal(identity,orderId){
+  if(!isOrderUuid(orderId))throw createHttpError("Invalid order ID",400);
+  const user=await upsertPlatformUser(identity);
+  const {data,error}=await supabase.rpc("claim_santa_generation_goal",{p_user_id:user.id,p_order_id:orderId});
+  if(error)throw new Error("Generation goal status unavailable");
+  return {status:data};
 }
 
 function getTemplateTokenPrice(
@@ -5050,7 +5111,8 @@ async function createPaidPlatformOrder(
   templateSlug,
   photoUrls,
   requestedResolution,
-  requestedTemplateOptions
+  requestedTemplateOptions,
+  {freeTrial=false,requestId}={}
 ) {
   const user = await upsertPlatformUser(telegramUser);
   let normalizedPhotoUrls;
@@ -5135,6 +5197,18 @@ async function createPaidPlatformOrder(
   );
   const currentBalance = Number(user.balance_tokens || 0);
 
+  if(freeTrial){
+    if(template.slug!==santa.SLUG||santaOptions?.duration!==santa.MIN_SECONDS||!isOrderUuid(requestId))
+      throw createHttpError("Бесплатный запуск доступен только на 5 секунд",400,"INVALID_TRIAL");
+    const {data,error}=await supabase.rpc("reserve_santa_trial",{
+      p_user_id:user.id,p_order_id:requestId,p_cover:santa.cover,p_options:santaOptions,
+    });
+    if(error)throw new Error("Trial reservation failed");
+    if(data?.unavailable)throw createHttpError("Бесплатный запуск уже использован или выполняется",409,"TRIAL_UNAVAILABLE");
+    if(!data?.order_id)throw new Error("Trial reservation unavailable");
+    return data;
+  }
+
   if (!Number.isSafeInteger(priceTokens)||priceTokens<=0) throw createHttpError("Invalid price",400);
   if (currentBalance < priceTokens) {
     throw createHttpError(
@@ -5155,7 +5229,7 @@ async function createPaidPlatformOrder(
   const now = new Date().toISOString();
   const { error: draftError } = await supabase.from("orders").insert({
     id: orderId,
-    ...(telegramUser.authUserId ? { app_user_id: user.id } : {}),
+    ...(telegramUser.authUserId||template.slug===santa.SLUG ? { app_user_id: user.id } : {}),
     telegram_user_id: user.telegram_user_id,
     template_slug: template.slug,
     original_photo_url: template.slug===santa.SLUG?santa.cover:normalizedPhotoUrls[0],
@@ -5933,7 +6007,8 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
           body.template_slug,
           body.photo_urls,
           body.resolution,
-          body.template_options
+          body.template_options,
+          {freeTrial:body.free_trial===true,requestId:body.request_id}
         )
       );
       return true;
@@ -5949,6 +6024,19 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
         201,
         await createPaidCustomGeneration(await writeIdentity(req, body), body)
       );
+      return true;
+    }
+
+    if (requestUrl.pathname === "/api/santa-trial" && req.method === "POST") {
+      const body=await readJsonRequest(req);
+      sendJsonResponse(res,200,await getSantaTrialEligibility(await resolvePlatformIdentity(req,body)));
+      return true;
+    }
+
+    if (requestUrl.pathname === "/api/analytics/generation-success" && req.method === "POST") {
+      const body=await readJsonRequest(req);
+      const identity=await resolvePlatformIdentity(req,body);
+      sendJsonResponse(res,200,await claimSantaGenerationGoal(identity,body.order_id));
       return true;
     }
 

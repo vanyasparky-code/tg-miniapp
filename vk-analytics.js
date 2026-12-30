@@ -8,6 +8,7 @@
   const ID = "3831727";
   const CONSENT = "redaktop_vk_analytics_v1";
   const PENDING = "redaktop_vk_pending_payments_v1";
+  const GENERATIONS = "redaktop_vk_pending_generations_v1";
   const REG = "redaktop_vk_registration_v1";
   const TTL = 48 * 60 * 60 * 1000;
   const HOSTS = new Set(["redaktop.pro", "www.redaktop.pro"]);
@@ -15,9 +16,9 @@
   const safeToken = /^[A-Za-z0-9._~-]{1,256}$/;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const strings = {
-    ru: ["Аналитические cookie", "Разрешить аналитику VK для оценки рекламы? Она учитывает посещения, регистрацию и подтверждённые покупки. Отказ не ограничивает сервис.", "Разрешить", "Отказаться", "Настройки аналитики", "Политика конфиденциальности", "Отключить аналитику (страница обновится)", "Закрыть"],
-    en: ["Analytics cookies", "Allow VK analytics to measure advertising? It counts visits, registrations and confirmed purchases. Declining does not limit the service.", "Allow", "Decline", "Analytics settings", "Privacy policy", "Disable analytics (reload page)", "Close"],
-    es: ["Cookies de análisis", "¿Permitir el análisis de VK para medir la publicidad? Registra visitas, registros y compras confirmadas. Rechazar no limita el servicio.", "Permitir", "Rechazar", "Ajustes de análisis", "Política de privacidad", "Desactivar análisis (recargar página)", "Cerrar"]
+    ru: ["Аналитические cookie", "Разрешить аналитику VK для оценки рекламы? Она учитывает посещения, регистрацию, успешные генерации и подтверждённые покупки. Отказ не ограничивает сервис.", "Разрешить", "Отказаться", "Настройки аналитики", "Политика конфиденциальности", "Отключить аналитику (страница обновится)", "Закрыть"],
+    en: ["Analytics cookies", "Allow VK analytics to measure advertising? It counts visits, registrations, completed generations and confirmed purchases. Declining does not limit the service.", "Allow", "Decline", "Analytics settings", "Privacy policy", "Disable analytics (reload page)", "Close"],
+    es: ["Cookies de análisis", "¿Permitir el análisis de VK para medir la publicidad? Registra visitas, registros, generaciones completadas y compras confirmadas. Rechazar no limita el servicio.", "Permitir", "Rechazar", "Ajustes de análisis", "Política de privacidad", "Desactivar análisis (recargar página)", "Cerrar"]
   };
   function safeAddress(href) {
     try {
@@ -52,9 +53,9 @@
     const consent = () => get(CONSENT) === "yes";
     const pending = () => { try { const obj=JSON.parse(get(PENDING)||"{}"); return Object.fromEntries(Object.entries(obj).filter(([id,time])=>uuid.test(id)&&Number.isFinite(time)&&now()-time>=0&&now()-time<=TTL)); } catch { return {}; } };
     const savePending = obj => put(PENDING,JSON.stringify(obj));
-    function send(goal) {
-      if (!enabled || !ready || !consent() || !started || !["registration","purchase"].includes(goal)) return false;
-      const url = safeAddress(win.location.href);
+    function send(goal, attribution=win.location.href) {
+      if (!enabled || !ready || !consent() || !started || !["registration","purchase","generation_success"].includes(goal)) return false;
+      const url = safeAddress(attribution);
       if (!url) return false;
       win._tmr.push({id:ID,type:"reachGoal",goal,url,referrer:safeReferrer(doc.referrer)});
       return true;
@@ -93,6 +94,40 @@
       if (!enabled || !consent() || !uuid.test(String(id||""))) return;
       const entries=pending(); entries[id]=now(); savePending(entries);
     }
+    const pendingGenerations=() => {
+      try{
+        const entries=JSON.parse(get(GENERATIONS)||"{}");
+        return Object.fromEntries(Object.entries(entries).filter(([id,value])=>
+          uuid.test(id)&&Number.isFinite(value?.time)&&now()-value.time>=0&&now()-value.time<=TTL&&safeAddress(value.url)));
+      }catch{return {};}
+    };
+    function recordGeneration(id) {
+      if(!enabled||!consent()||!uuid.test(String(id||"")))return;
+      const url=safeAddress(win.location.href);
+      if(!url)return;
+      const entries=pendingGenerations();
+      if(!Object.hasOwn(entries,id))entries[id]={time:now(),url};
+      put(GENERATIONS,JSON.stringify(entries));
+      void poll();
+    }
+    async function pollGenerations(){
+      const entries=pendingGenerations();
+      for(const id of Object.keys(entries).slice(0,20)){
+        if(!consent()||!isAuthenticated()||!safeAddress(win.location.href))return;
+        let result;
+        try{result=await apiRequest("/api/analytics/generation-success",{method:"POST",body:{order_id:id}});}
+        catch{continue;}
+        if(!["ready","claimed","unavailable"].includes(result?.status))continue;
+        await locked(()=>{
+          if(!consent()||!safeAddress(win.location.href))return;
+          const current=pendingGenerations();
+          delete current[id];
+          put(GENERATIONS,JSON.stringify(current));
+          // The database claims an order atomically, even across browsers.
+          if(result.status==="ready")send("generation_success",entries[id].url);
+        });
+      }
+    }
     async function poll() {
       if (!enabled || !ready || !consent() || !started || !safeAddress(win.location.href) || !isAuthenticated() || polling || doc.hidden) return;
       polling=true;
@@ -115,6 +150,7 @@
             await locked(() => {const current=pending(); delete current[id]; savePending(current);});
           }
         }
+        if(Object.keys(pendingGenerations()).length)await pollGenerations();
       } finally { polling=false; }
     }
     let container, panel, title, copy, accept, decline, policy, close, returnFocus;
@@ -146,7 +182,7 @@
       close.onclick=hidePanel;
       panel.addEventListener?.("keydown",event=>{if(event.key==="Escape"&&decided()){event.preventDefault();event.stopPropagation();hidePanel();}});
       accept.onclick=()=>{ if (put(CONSENT,"yes")) { hidePanel();start();flushRegistration();void poll(); } };
-      decline.onclick=()=>{ const wasStarted=started; del(PENDING);del(REG);if(!put(CONSENT,"no")){del(CONSENT);}hidePanel();if(wasStarted)win.location.reload(); };
+      decline.onclick=()=>{ const wasStarted=started; del(PENDING);del(GENERATIONS);del(REG);if(!put(CONSENT,"no")){del(CONSENT);}hidePanel();if(wasStarted)win.location.reload(); };
       render();
     }
     function render() {
@@ -159,13 +195,13 @@
     function init() {
       if (!enabled || running) return;
       running=true;ui();
-      win.addEventListener("storage",e=>{if(e.key===CONSENT){if(!consent()){del(PENDING);del(REG);if(started)win.location.reload();}else{start();flushRegistration();void poll();}if(!explicitOpen)open=!decided();render();}});
+      win.addEventListener("storage",e=>{if(e.key===CONSENT){if(!consent()){del(PENDING);del(GENERATIONS);del(REG);if(started)win.location.reload();}else{start();flushRegistration();void poll();}if(!explicitOpen)open=!decided();render();}});
       doc.addEventListener("visibilitychange",()=>{ if(!doc.hidden){start();flushRegistration();void poll();} });
       win.setInterval(()=>{if(!doc.hidden)void poll();},30000);
     }
     function markReady(){ ready=true;start();flushRegistration();void poll(); }
     const isolate = fn => (...args) => { try { const result=fn(...args); if(result?.catch)return result.catch(()=>{}); return result; } catch {} };
-    return {init:isolate(init),markReady:isolate(markReady),recordRegistration:isolate(recordRegistration),recordCheckout:isolate(recordCheckout),poll:isolate(poll),render:isolate(render),openSettings:isolate(openSettings)};
+    return {init:isolate(init),markReady:isolate(markReady),recordRegistration:isolate(recordRegistration),recordCheckout:isolate(recordCheckout),recordGeneration:isolate(recordGeneration),poll:isolate(poll),render:isolate(render),openSettings:isolate(openSettings)};
   }
   return {createTracker,safeAddress,safeReferrer,ID};
 });
