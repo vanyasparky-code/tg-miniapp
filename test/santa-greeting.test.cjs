@@ -21,11 +21,13 @@ test("the spoken line preserves the name and message across scripts",()=>{
 });
 
 test("long greetings support exactly 45 seconds but neither limit can be overridden",()=>{
-  const max={child_name:"Константин-Лев",greeting_text:"а".repeat(300)};
+  const max={child_name:"Маша",greeting_text:"а".repeat(santa.TEXT_MAX)};
+  assert.equal(santa.validate({...max,greeting_text:"а".repeat(300)}).duration,43);
   assert.equal(santa.validate(max).duration,45);
+  assert.equal(santa.validate({...max,child_name:"Я"}).duration,45);
   assert.equal(santa.payload({...max,duration:99}).duration,45);
   for(const input of [
-    {...max,greeting_text:"а".repeat(301)},
+    {...max,greeting_text:"а".repeat(santa.TEXT_MAX+1)},
     {...max,child_name:"а".repeat(24)},
     {...max,greeting_text:"新".repeat(300)},
     {...max,greeting_text:"https://example.com"},
