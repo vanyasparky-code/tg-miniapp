@@ -11,6 +11,10 @@ const ffprobePath = require("ffprobe-static").path;
 const sharp = require("sharp");
 const holiday = require("./holiday-template.cjs");
 const santa = require("./santa-template.cjs");
+const {quote:quoteParody}=require("./assets/parody-greeting.js");
+const parody=require("./parody-worker.cjs");
+const PARODY_SLUG=parody.SLUG;
+const parodyConfig=parody.configFor(process.env);
 const { retailQuote } = require("./deploy/firstvds/admin/pricing.cjs");
 const { checkBody, starsMatch, exactAmount, checkImage } = require("./guards.cjs");
 const { lookupPaidTokenPayment, createTokenPaymentReconciler } = require("./robokassa-reconcile.cjs");
@@ -696,6 +700,7 @@ async function higgsfieldRequest(pathname, options = {}) {
 
   const response = await fetch(url, {
     method: options.method || "GET",
+    signal: options.signal,
     headers: {
       Accept: "application/json",
       Authorization: `Key ${getHiggsfieldCredentials()}`,
@@ -4941,7 +4946,7 @@ async function getPlatformCatalog() {
     throw new Error(`Template catalog failed: ${error.message}`);
   }
 
-  const publicTemplates = (templates || []).map((template) => {
+  const publicTemplates = (templates || []).filter(template=>template.slug!==PARODY_SLUG||parodyConfig).map((template) => {
     const publicTemplate = sanitizeTemplateForCatalog(template);
 
     if (
@@ -4972,6 +4977,12 @@ async function getPlatformCatalog() {
       publicTemplate.duration=santa.MIN_SECONDS;
       publicTemplate.price_tokens_by_duration=Object.fromEntries(Array.from({length:santa.MAX_SECONDS-santa.MIN_SECONDS+1},(_,i)=>{const d=i+santa.MIN_SECONDS;return [d,wanPricing({workflow:"i2v",maxVideos:0},0,d,santa.RESOLUTION).priceTokens]}));
       publicTemplate.price_tokens_by_resolution={[santa.RESOLUTION]:publicTemplate.price_tokens_by_duration[santa.MIN_SECONDS]};
+    }
+    if(template.slug===PARODY_SLUG){
+      publicTemplate.category="new_year";
+      publicTemplate.cover_url=parodyConfig.cover;
+      publicTemplate.price_tokens_by_duration=Object.fromEntries(Array.from({length:41},(_,i)=>[i+5,parodyPrice(i+5)]));
+      publicTemplate.price_tokens_by_resolution={"720p":parodyPrice(5)};
     }
     if (template.slug === holiday.SLUG) {
       publicTemplate.category = "new_year";
@@ -5034,7 +5045,56 @@ async function claimSantaGenerationGoal(identity,orderId){
   const user=await upsertPlatformUser(identity);
   const {data,error}=await supabase.rpc("claim_santa_generation_goal",{p_user_id:user.id,p_order_id:orderId});
   if(error)throw new Error("Generation goal status unavailable");
+  if(data==="unavailable"&&parodyConfig){
+    const result=await supabase.rpc("claim_parody_generation_goal",{p_user_id:user.id,p_order_id:orderId});
+    if(result.error)throw Error("Generation goal status unavailable");
+    return {status:result.data};
+  }
   return {status:data};
+}
+
+const parodyPrice=seconds=>retailQuote(seconds*6,MIN_EFFECTIVE_TOKEN_VALUE_RUB).tokens;
+
+async function createParodyOrder(identity,body){
+  if(!parodyConfig)throw createHttpError("Шаблон не найден",404,"TEMPLATE_NOT_FOUND");
+  if(!isOrderUuid(body.request_id)||!Array.isArray(body.photo_urls)||body.photo_urls.length||
+     body.resolution!=="720p"||body.free_trial===true)throw createHttpError("Invalid greeting request",400);
+  const quote=quoteParody(body.template_options?.text);
+  if(quote.error)throw createHttpError("Проверьте текст поздравления",400,"INVALID_GREETING");
+  const user=await upsertPlatformUser(identity);
+  const price=parodyPrice(quote.duration);
+  const {data,error}=await supabase.rpc("reserve_parody_order",{
+    p_user_id:user.id,p_order_id:body.request_id,p_tokens:price,p_parts:quote.parts,p_cover:parodyConfig.cover,
+  });
+  if(error){
+    if(/insufficient token balance/i.test(error.message))throw createHttpError("Недостаточно токенов для создания",402,"INSUFFICIENT_BALANCE",{balance_tokens:Number(user.balance_tokens),required_tokens:price});
+    if(/already in progress/i.test(error.message))throw createHttpError("Предыдущее поздравление ещё готовится",409,"PARODY_IN_PROGRESS");
+    if(/template unavailable/i.test(error.message))throw createHttpError("Шаблон не найден",404,"TEMPLATE_NOT_FOUND");
+    throw Error("Greeting reservation failed");
+  }
+  return data;
+}
+
+let parodyWorker,checkingParody=false;
+async function checkParodyOrders(){
+  if(!parodyConfig||checkingParody)return;
+  checkingParody=true;
+  try{
+    parodyWorker??=parody.buildWorker({config:parodyConfig,db:supabase,providerRequest:higgsfieldRequest,sign:signWebUpload,upload:uploadResultVideoToSupabase,ffprobe:ffprobePath});
+    const {data,error}=await supabase.from("orders").select("id").eq("template_slug",PARODY_SLUG)
+      .eq("status","processing").in("parody_stage",parody.runnable).order("updated_at",{ascending:true}).limit(8);
+    if(error)throw Error("Greeting queue unavailable");
+    for(const order of data||[]){
+      try{
+        const result=await parodyWorker.run(order.id);
+        if(result.status==="generating"){
+          await supabase.from("orders").update({updated_at:new Date().toISOString()})
+            .eq("id",order.id).eq("template_slug",PARODY_SLUG).eq("status","processing");
+        }
+      }catch{console.error("Greeting order worker failed:",order.id);}
+    }
+  }catch{console.error("Greeting queue unavailable");}
+  finally{checkingParody=false;}
 }
 
 function getTemplateTokenPrice(
@@ -5689,6 +5749,7 @@ async function getPlatformHistory(identity) {
       .from("orders")
       .select(
         "id, created_at, template_slug, status, paid, price_rub, original_photo_url, preview_image_url, preview_video_url, video_url"
+        +(parodyConfig?", parody_stage, parody_state":"")
       )
       .eq(historyOwnerColumn(owner, "template"), owner.id)
       .order("created_at", { ascending: false })
@@ -5734,8 +5795,12 @@ async function getPlatformHistory(identity) {
     }
   }
 
-  const orders = (ordersResult.data || []).map((order) => ({
+  const orders = (ordersResult.data || []).map(({parody_stage,parody_state,...order}) => ({
     ...order,
+    ...(order.template_slug===PARODY_SLUG&&parody_stage?{parody_progress:{
+      phase:parody_stage.startsWith("assembl")?"assembling":parody_stage.endsWith(":dispatching")?"confirming":"generating",
+      total:Number(parody_state?.total||0),complete:Array.isArray(parody_state?.videos)?parody_state.videos.length:0,
+    }}:{}),
     original_photo_url: owner.web ? null : order.original_photo_url,
     kind: "template",
     title:
@@ -5999,6 +6064,10 @@ async function handlePlatformApiRequest(req, res, requestUrl) {
 
     if (requestUrl.pathname === "/api/orders" && req.method === "POST") {
       const body = await readJsonRequest(req);
+      if(body.template_slug===PARODY_SLUG){
+        sendJsonResponse(res,201,await createParodyOrder(await writeIdentity(req,body),body));
+        return true;
+      }
       sendJsonResponse(
         res,
         201,
@@ -6270,6 +6339,7 @@ async function startWorker() {
   });
 
   setInterval(checkOrders, CHECK_INTERVAL_MS);
+  if(parodyConfig){setInterval(checkParodyOrders,CHECK_INTERVAL_MS);void checkParodyOrders();}
   setInterval(checkCustomGenerations, CHECK_INTERVAL_MS);
   setInterval(checkTelegramUpdates, 3000);
   setInterval(checkSupportTelegramUpdates, 3000);

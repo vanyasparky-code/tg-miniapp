@@ -132,6 +132,15 @@
             <div class="field full" id="popstarOptionsField" hidden><span class="field-label">Персонажи</span><label class="template-option" for="keepPopstarGuardOption"><input id="keepPopstarGuardOption" type="checkbox"/><span class="template-option-check"><i data-lucide="check"></i></span><span class="template-option-copy"><strong>Не заменять охранника</strong><small>Оставим охранника из оригинального видео — понадобится только фото исполнителя.</small></span></label></div>
             <div class="field full" id="studioVariantField" hidden><span class="field-label">Вариант видео</span><div class="studio-format-selector" id="studioVariantSelector" role="group" aria-label="Формат видео"><button class="studio-format-option active" type="button" data-studio-variant="horizontal" aria-pressed="true"><i data-lucide="monitor"></i>Горизонтальный</button><button class="studio-format-option" type="button" data-studio-variant="vertical" aria-pressed="false"><i data-lucide="smartphone"></i>Вертикальный</button></div></div>
             <div class="field full" id="holidayOptionsField" hidden><label class="field-label" for="holidayCharacter">Выберите персонажа</label><select class="select" id="holidayCharacter"><option value="ded_moroz">Славянский Дед Мороз</option><option value="santa">Санта Клаус</option></select><p class="upload-note">Персонаж уже добавлен. Загрузите комнату и от 1 до 5 подарков.</p><label class="field-label" for="holidayCamera">Движение камеры</label><select class="select" id="holidayCamera"><option value="static">Статично</option><option value="handheld">Скрытая съёмка с рук</option></select><p class="upload-note">15 секунд. Формат видео — по фото комнаты.</p></div>
+            <div class="field full" id="parodyGreetingField" hidden>
+              <p class="pricing-box" role="note">ИИ-пародия • не официальное обращение</p>
+              <label class="field-label" for="parodyMessage">Введите текст поздравления</label>
+              <textarea class="select" id="parodyMessage" rows="5" maxlength="315"></textarea>
+              <div class="pricing-box" aria-live="polite">
+                <div class="pricing-box-head"><span>Расчётная длительность</span><strong id="parodyDuration">—</strong></div>
+                <p id="parodyStatus" role="status"></p>
+              </div>
+            </div>
             <div class="field full" id="santaGreetingField" hidden>
               <div class="pricing-box" id="santaTrialBanner" role="status" hidden><div class="pricing-box-head"><span id="santaTrialTitle"></span><strong id="santaTrialCost"></strong></div><p id="santaTrialHint"></p></div>
               <label class="field-label" for="santaName">Введите имя ребёнка</label><input class="select" id="santaName" type="text" maxlength="24" placeholder="Например, Маша" autocomplete="off"/>
@@ -184,6 +193,7 @@
   <script src="./vk-analytics.js"></script>
   <script src="./assets/composer.js"></script>
   <script src="./assets/santa-greeting.js"></script>
+  <script src="./assets/parody-greeting.js"></script>
   <script>
     const SUPABASE_URL="https://supabase-ru.redaktop.pro";
     const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk3MzM3NjA2LCJleHAiOjE5NTUwMTc2MDZ9.wDCFaWqfiIzSgSa2IZuRurr8HnGdIbzucfctVWuZf98";
@@ -247,7 +257,7 @@
     const esc=(value)=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
     const titleFromSlug=(slug)=>String(slug||"Шаблон").replace(/^repeat[_-]?/i,"Повтори видео ").replaceAll("_"," ").replaceAll("-"," ").replace(/\b\w/g,l=>l.toUpperCase()).trim();
     const templateTitle=(t)=>t?.title||t?.name||titleFromSlug(t?.slug);const templateImage=(t,i=0)=>t?.cover_url||t?.preview_url||t?.thumbnail_url||t?.image_url||t?.reference_url||FALLBACK[i%FALLBACK.length];
-    const templateType=(t)=>t?.type==="photo"||(!t?.video_model&&t?.photo_model)?"photo":"video";const templateModel=(t)=>t?.video_model||t?.photo_model||"AI model";const modelName=(v)=>String(v||"AI model").replaceAll("_"," ").replaceAll("-"," ").replace(/\b\w/g,l=>l.toUpperCase());const templateTimestamp=(t)=>{const value=Date.parse(t?.created_at||"");return Number.isFinite(value)?value:0};const sortTemplatesNewestFirst=(templates)=>[...(templates||[])].sort((a,b)=>templateTimestamp(b)-templateTimestamp(a));const activeWebsiteSession=()=>!telegramInitData&&!webSessionToken?websiteSession:null;const hasAuth=()=>Boolean(telegramInitData||webSessionToken||activeWebsiteSession());const templateCost=(t,resolution="480p")=>Number(t?.price_tokens_by_resolution?.[resolution]||t?.price_tokens_by_resolution?.[t?.resolution]||t?.price_rub||0);const activeStudioVariant=()=>state.template?.slug==="rap_in_studio"?(state.template.video_variants?.[state.studioVariant]||STUDIO_VIDEO_VARIANTS[state.studioVariant]||STUDIO_VIDEO_VARIANTS.horizontal):null;const selectedTemplateCost=()=>{if(!state.template)return 0;if(santaSelected()){const opts=santaOptions();return opts?Number(state.template.price_tokens_by_duration?.[opts.duration]||0):0;}const variant=activeStudioVariant(),pricedTemplate=variant?{...state.template,duration:variant.duration||state.template.duration}:state.template;return templateCost(pricedTemplate,document.getElementById("templateResolutionSelect")?.value||"480p")};const formatTokens=(value)=>{const n=Number(value||0),mod100=n%100,mod10=n%10,word=mod100>=11&&mod100<=14?"токенов":mod10===1?"токен":mod10>=2&&mod10<=4?"токена":"токенов";return `${n} ${word}`};
+    const templateType=(t)=>t?.type==="photo"||(!t?.video_model&&t?.photo_model)?"photo":"video";const templateModel=(t)=>t?.video_model||t?.photo_model||"AI model";const modelName=(v)=>String(v||"AI model").replaceAll("_"," ").replaceAll("-"," ").replace(/\b\w/g,l=>l.toUpperCase());const templateTimestamp=(t)=>{const value=Date.parse(t?.created_at||"");return Number.isFinite(value)?value:0};const sortTemplatesNewestFirst=(templates)=>[...(templates||[])].sort((a,b)=>templateTimestamp(b)-templateTimestamp(a));const activeWebsiteSession=()=>!telegramInitData&&!webSessionToken?websiteSession:null;const hasAuth=()=>Boolean(telegramInitData||webSessionToken||activeWebsiteSession());const templateCost=(t,resolution="480p")=>Number(t?.price_tokens_by_resolution?.[resolution]||t?.price_tokens_by_resolution?.[t?.resolution]||t?.price_rub||0);const activeStudioVariant=()=>state.template?.slug==="rap_in_studio"?(state.template.video_variants?.[state.studioVariant]||STUDIO_VIDEO_VARIANTS[state.studioVariant]||STUDIO_VIDEO_VARIANTS.horizontal):null;const selectedTemplateCost=()=>{if(!state.template)return 0;if(parodySelected()){const opts=parodyOptions();return opts&&!opts.error?Number(state.template.price_tokens_by_duration?.[opts.duration]||0):0;}if(santaSelected()){const opts=santaOptions();return opts?Number(state.template.price_tokens_by_duration?.[opts.duration]||0):0;}const variant=activeStudioVariant(),pricedTemplate=variant?{...state.template,duration:variant.duration||state.template.duration}:state.template;return templateCost(pricedTemplate,document.getElementById("templateResolutionSelect")?.value||"480p")};const formatTokens=(value)=>{const n=Number(value||0),mod100=n%100,mod10=n%10,word=mod100>=11&&mod100<=14?"токенов":mod10===1?"токен":mod10>=2&&mod10<=4?"токена":"токенов";return `${n} ${word}`};
     const icons=()=>window.lucide?.createIcons({attrs:{"stroke-width":1.8}});
     const appIsFullscreen=()=>Boolean(tg?.isFullscreen||document.fullscreenElement);
     function updateFullscreenToggle(){const button=document.getElementById("fullscreenToggle");if(!button)return;const available=typeof tg?.requestFullscreen==="function"||typeof document.documentElement.requestFullscreen==="function";button.hidden=!isDesktopTelegram||!available;const fullscreen=appIsFullscreen();button.setAttribute("aria-label",fullscreen?"Свернуть приложение":"Развернуть на весь экран");button.title=fullscreen?"Свернуть приложение":"Развернуть на весь экран";button.innerHTML=`<i data-lucide="${fullscreen?"minimize-2":"maximize-2"}"></i>`;icons()}
@@ -291,6 +301,18 @@
     function setStudioVariant(variant){if(state.template?.slug!=="rap_in_studio")return;state.studioVariant=variant==="vertical"?"vertical":"horizontal";const selected=activeStudioVariant(),video=document.getElementById("summaryVideo");document.querySelectorAll("[data-studio-variant]").forEach(button=>{const active=button.dataset.studioVariant===state.studioVariant;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active))});video.pause();video.src=selected?.source_video_url||state.template.source_video_url||state.template.preview_video_url||"";video.poster=state.studioVariant==="horizontal"?templateImage(state.template,Math.max(0,state.templates.indexOf(state.template))):"";video.load();document.getElementById("summaryRatio").textContent=selected?.aspect_ratio||state.template.aspect_ratio||"16:9";updateTemplatePrice()}
     function holidaySelected(){return state.template?.slug==="gift_under_tree"}
     function santaSelected(){return state.template?.slug==="ded_moroz_greeting"}
+    function parodySelected(){return state.template?.slug==="putin_greeting"}
+    function parodyOptions(){
+      return parodySelected()?window.RedaktopParody.quote(document.getElementById("parodyMessage").value):null;
+    }
+    let parodyRetry=null;
+    function syncParodyGreeting(){
+      if(!parodySelected())return;
+      const quote=parodyOptions(),status=document.getElementById("parodyStatus");
+      document.getElementById("parodyDuration").textContent=quote.error?"—":quote.duration+" сек.";
+      status.textContent=quote.error==="empty"?"Введите текст поздравления":quote.error==="duration"||quote.error==="length"?"Сократите поздравление до 45 секунд.":quote.error?"Проверьте текст поздравления":"Интро не входит в стоимость.";
+      updateTemplatePrice();
+    }
     let santaTrialStatus=null,santaTrialIdentity="",santaTrialLoad=null,santaTrialRetry=null;
     function trialState(){
       if(!hasAuth())return "guest";
@@ -356,7 +378,7 @@
       renderSantaTrial();
       updateTemplatePrice();
     }
-    function requiredTemplatePhotos(){return santaSelected()?0:keepPopstarGuard()?1:Math.max(1,Number(state.template?.required_photo_count||1))}
+    function requiredTemplatePhotos(){return santaSelected()||parodySelected()?0:keepPopstarGuard()?1:Math.max(1,Number(state.template?.required_photo_count||1))}
     function activeTemplatePhotoRules(){if(santaSelected())return [];if(holidaySelected())return ["Комната с ёлкой — стартовый кадр","Подарки — от 1 до 5 фото в порядке доставки"];const rules=Array.isArray(state.template?.photo_rules)&&state.template.photo_rules.length?state.template.photo_rules:["Главный герой"];return keepPopstarGuard()?[rules[0]||"Исполнитель"]:rules}
     function renderTemplatePhotoRequirements(){const rules=activeTemplatePhotoRules();document.getElementById("templatePhotoRules").innerHTML=rules.map((rule,index)=>`<div class="template-photo-rule"><b>${index+1}</b><span>${esc(rule)}</span></div>`).join("");renderFiles()}
     function syncTemplateOptions(){
@@ -366,19 +388,21 @@
       document.getElementById("popstarOptionsField").hidden=custom||state.template?.slug!=="popstar";
       document.getElementById("holidayOptionsField").hidden=custom||state.template?.slug!=="gift_under_tree";
       const santa=state.template?.slug==="ded_moroz_greeting";
-      const greetingField=document.getElementById("santaGreetingField"),photoField=document.getElementById("referenceField");if(greetingField)greetingField.hidden=custom||!santa;if(photoField)photoField.hidden=custom||santa;
+      const isParody=state.template?.slug==="putin_greeting";
+      const parodyField=document.getElementById("parodyGreetingField");if(parodyField)parodyField.hidden=custom||!isParody;
+      const greetingField=document.getElementById("santaGreetingField"),photoField=document.getElementById("referenceField");if(greetingField)greetingField.hidden=custom||!santa;if(photoField)photoField.hidden=custom||santa||isParody;
       const summaryResolutionRow=document.getElementById("summaryResolution")?.closest?.("li");
-      if(summaryResolutionRow)summaryResolutionRow.hidden=santa;
-      document.getElementById("templateResolutionField").hidden=custom||state.template?.slug==="gift_under_tree"||santa;
+      if(summaryResolutionRow)summaryResolutionRow.hidden=santa||isParody;
+      document.getElementById("templateResolutionField").hidden=custom||state.template?.slug==="gift_under_tree"||santa||isParody;
     }
-    function selectTemplate(slug,go=true){const t=state.templates.find(x=>x.slug===slug)||state.templates[0];if(!t)return;state.template=t;syncTemplateOptions();document.getElementById("holidayCamera").value="static";document.getElementById("holidayCharacter").value=window.RedaktopI18n?.language==="ru"?"ded_moroz":"santa";state.studioVariant="horizontal";state.files=[];document.getElementById("photoInput").value="";const i=Math.max(0,state.templates.indexOf(t)),video=document.getElementById("summaryVideo"),outfitOption=document.getElementById("rapperOutfitOption"),guardOption=document.getElementById("keepPopstarGuardOption");document.getElementById("templateSelect").value=t.slug;outfitOption.checked=false;guardOption.checked=false;video.pause();video.poster=templateImage(t,i);video.src=t.source_video_url||t.preview_video_url||"";video.load();const hasPreview=Boolean(t.source_video_url||t.preview_video_url);document.getElementById("templateVideoWrap").hidden=!hasPreview;const still=document.getElementById("templateStill");still.hidden=hasPreview;still.src=templateImage(t,i);document.getElementById("photoGuideButton").hidden=t.slug==="gift_under_tree";document.querySelector(".template-video-label").hidden=!hasPreview;document.querySelector(".template-video-hint").hidden=!hasPreview;document.getElementById("summaryVideoPlay").hidden=!hasPreview;video.controls=hasPreview;document.getElementById("summaryTitle").textContent=templateTitle(t);document.getElementById("summaryRatio").textContent=(t.slug==="gift_under_tree"?"По фото комнаты":t.aspect_ratio||"9:16");renderTemplatePhotoRequirements();const resolutions=Array.isArray(t.available_resolutions)&&t.available_resolutions.length?t.available_resolutions:[t.resolution||"480p"],resolutionSelect=document.getElementById("templateResolutionSelect");resolutionSelect.innerHTML=resolutions.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join("");resolutionSelect.value=resolutions.includes("480p")?"480p":resolutions[0];if(t.slug==="rap_in_studio")setStudioVariant("horizontal");else updateTemplatePrice();if(santaSelected()){syncSantaGreeting();void loadSantaTrial();}if(go)navigate("create","template")}
+    function selectTemplate(slug,go=true){const t=state.templates.find(x=>x.slug===slug)||state.templates[0];if(!t)return;state.template=t;syncTemplateOptions();document.getElementById("holidayCamera").value="static";document.getElementById("holidayCharacter").value=window.RedaktopI18n?.language==="ru"?"ded_moroz":"santa";state.studioVariant="horizontal";state.files=[];document.getElementById("photoInput").value="";const i=Math.max(0,state.templates.indexOf(t)),video=document.getElementById("summaryVideo"),outfitOption=document.getElementById("rapperOutfitOption"),guardOption=document.getElementById("keepPopstarGuardOption");document.getElementById("templateSelect").value=t.slug;outfitOption.checked=false;guardOption.checked=false;video.pause();video.poster=templateImage(t,i);video.src=t.source_video_url||t.preview_video_url||"";video.load();const hasPreview=Boolean(t.source_video_url||t.preview_video_url);document.getElementById("templateVideoWrap").hidden=!hasPreview;const still=document.getElementById("templateStill");still.hidden=hasPreview;still.src=templateImage(t,i);document.getElementById("photoGuideButton").hidden=t.slug==="gift_under_tree";document.querySelector(".template-video-label").hidden=!hasPreview;document.querySelector(".template-video-hint").hidden=!hasPreview;document.getElementById("summaryVideoPlay").hidden=!hasPreview;video.controls=hasPreview;document.getElementById("summaryTitle").textContent=templateTitle(t);document.getElementById("summaryRatio").textContent=(t.slug==="gift_under_tree"?"По фото комнаты":t.aspect_ratio||"9:16");renderTemplatePhotoRequirements();const resolutions=Array.isArray(t.available_resolutions)&&t.available_resolutions.length?t.available_resolutions:[t.resolution||"480p"],resolutionSelect=document.getElementById("templateResolutionSelect");resolutionSelect.innerHTML=resolutions.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join("");resolutionSelect.value=resolutions.includes("480p")?"480p":resolutions[0];if(t.slug==="rap_in_studio")setStudioVariant("horizontal");else updateTemplatePrice();if(santaSelected()){syncSantaGreeting();void loadSantaTrial();}if(parodySelected())syncParodyGreeting();if(go)navigate("create","template")}
     async function loadTemplates(){try{const catalog=await fetch(API_BASE_URL+"/api/catalog",{signal:AbortSignal.timeout(10000)}).then(response=>{if(!response.ok)throw new Error("Catalog unavailable");return response.json()});state.templates=sortTemplatesNewestFirst(Array.isArray(catalog.templates)&&catalog.templates.length?catalog.templates:DEFAULT_TEMPLATES);if(Array.isArray(catalog.token_packages)&&catalog.token_packages.length){PACKAGES=catalog.token_packages.map(remote=>{const local=PACKAGES.find(item=>item.tokens===Number(remote.tokens))||{};return{...local,id:remote.id,tokens:Number(remote.tokens),basePrice:Number(remote.base_price_rub),price:Number(remote.price_rub),discount:Number(remote.discount_percent),featured:Number(remote.discount_percent)===10}});renderPackages()}configureCustomTokens(catalog.custom_token_package);state.template=state.templates.find(t=>t.slug===requested)||state.templates[0]||null;renderTemplates();populateSelect();updateCustomPrice();if(state.template)selectTemplate(state.template.slug,false);if(requested&&state.template)navigate("create","template")}catch(apiError){console.error("LOAD API CATALOG ERROR:",apiError);toast("Каталог временно недоступен. Обновите страницу.");}}
     function refreshGenerateButton(){
       const buttons=document.querySelectorAll(".template-generate-button"),opts=santaOptions();
       const free=freeSantaQuote(opts),cost=free?0:selectedTemplateCost(),insufficient=cost&&state.balance<cost;
       document.getElementById("mobileSummaryPrice").textContent=free?"0":cost||"—";
       for(const button of buttons){
-        button.disabled=templateSubmitting||santaSelected()&&(!opts||(!cost&&!free)||opts.duration===5&&hasAuth()&&[null,"unknown"].includes(trialState()));
+        button.disabled=templateSubmitting||parodySelected()&&!cost||santaSelected()&&(!opts||(!cost&&!free)||opts.duration===5&&hasAuth()&&[null,"unknown"].includes(trialState()));
         const price=button.id==="mobileGenerateButton"&&(cost||free)?` · <span class="template-token-dot"></span>${cost}`:"";
         const label=free?"Создать бесплатно":insufficient?"Пополнить и создать":"Создать";
         button.innerHTML=`<i data-lucide="${insufficient?"wallet-cards":"sparkles"}"></i>${label}${price}`;
@@ -600,7 +624,9 @@
     async function createOrder(){
       if(templateSubmitting)return;
       const template=state.template,santaInput=santaSelected()?santaOptions():null;
+      const parodyText=parodySelected()?document.getElementById("parodyMessage").value:null;
       if(!template){toast("Выберите шаблон");return}
+      if(parodyText!==null&&!selectedTemplateCost()){toast("Проверьте текст поздравления");return}
       if(santaSelected()&&!santaInput){toast("Введите корректное имя и поздравление");return}
       const wantsFree=freeSantaQuote(santaInput);
       templateSubmitting=true;
@@ -609,7 +635,8 @@
         if(!await ensureAuthenticated())return;
         await loadAccount();
         if(santaInput)await loadSantaTrial();
-        if(state.template!==template||santaInput&&JSON.stringify(santaOptions())!==JSON.stringify(santaInput))return;
+        if(state.template!==template||santaInput&&JSON.stringify(santaOptions())!==JSON.stringify(santaInput)||
+           parodyText!==null&&document.getElementById("parodyMessage").value!==parodyText)return;
         if(wantsFree&&!canRetrySantaTrial(santaInput)&&trialState()!=="available"){
           toast("Бесплатный запуск уже использован или выполняется");
           return;
@@ -619,25 +646,28 @@
           return;
         }
         const required=wantsFree?0:selectedTemplateCost(),requiredPhotos=requiredTemplatePhotos();
-        if(state.balance<required){insufficientBalanceModal(required);return}
+        const replayParody=parodyText!==null&&parodyRetry?.identity===identityKey()&&parodyRetry.text===parodyText;
+        if(state.balance<required&&!replayParody){insufficientBalanceModal(required);return}
         if(holidaySelected()?state.files.length<2||state.files.length>6:state.files.length!==requiredPhotos){
           toast(holidaySelected()?"Добавьте фото комнаты и от 1 до 5 фото подарков":`Добавьте ровно ${requiredPhotos} фото в указанном порядке`);return;
         }
-        const urls=santaInput?[]:await uploadPhotos(state.files);
+        const urls=santaInput||parodyText!==null?[]:await uploadPhotos(state.files);
         const resolution=document.getElementById("templateResolutionSelect").value;
-        const templateOptions=santaInput||{character:document.getElementById("holidayCharacter").value,camera:document.getElementById("holidayCamera").value,rapper_outfit:hasRapperOutfitOption()&&document.getElementById("rapperOutfitOption").checked,keep_guard:keepPopstarGuard(),video_orientation:template.slug==="rap_in_studio"?state.studioVariant:undefined};
+        const templateOptions=parodyText!==null?{text:parodyText}:santaInput||{character:document.getElementById("holidayCharacter").value,camera:document.getElementById("holidayCamera").value,rapper_outfit:hasRapperOutfitOption()&&document.getElementById("rapperOutfitOption").checked,keep_guard:keepPopstarGuard(),video_orientation:template.slug==="rap_in_studio"?state.studioVariant:undefined};
+        if(parodyText!==null&&!replayParody)parodyRetry={identity:identityKey(),text:parodyText,id:crypto.randomUUID()};
         if(wantsFree&&!canRetrySantaTrial(santaInput)){
           santaTrialRetry={identity:identityKey(),line:JSON.stringify(santaInput),id:crypto.randomUUID()};
         }
         const order=await apiRequest("/api/orders",{method:"POST",body:{
           init_data:telegramInitData,template_slug:template.slug,photo_urls:urls,resolution,template_options:templateOptions,
-          ...(wantsFree?{free_trial:true,request_id:santaTrialRetry.id}:{}),
+          ...(wantsFree?{free_trial:true,request_id:santaTrialRetry.id}:parodyText!==null?{request_id:parodyRetry.id}:{}),
         }});
         if(wantsFree){
           santaTrialRetry=null;
           santaTrialIdentity=identityKey();santaTrialStatus="pending";
         }
-        if(santaInput)vkTracking.recordGeneration?.(order.order_id);
+        if(parodyText!==null)parodyRetry=null;
+        if(santaInput||parodyText!==null)vkTracking.recordGeneration?.(order.order_id);
         state.balance=Number(order.balance_tokens??state.balance);
         applyUser();state.files=[];document.getElementById("photoInput").value="";renderFiles();
         toast(wantsFree?"Бесплатное поздравление поставлено в очередь":`Заказ создан. Списано ${formatTokens(order.charged_tokens)}`);
@@ -658,10 +688,17 @@
     const historyItem=(id,kind)=>state.historyOrders.find(item=>String(item.id)===String(id)&&String(item.kind||"template")===String(kind||"template"));
     function historyTitle(order){if(order?.title)return order.title;const template=state.templates.find(item=>item.slug===order?.template_slug);if(template)return templateTitle(template);if(order?.template_slug==="dance_with_dog")return "Танец с собачкой";return "Видео REDAKTOP"}
     function historyMedia(order){const video=order.video_url,poster=order.preview_image_url||"";if(video&&order.media_kind==="photo")return `<img src="${esc(video)}" alt="" loading="lazy">`;if(video)return `<video src="${esc(video)}#t=0.1" ${poster?`poster="${esc(poster)}"`:""} muted playsinline preload="metadata"></video><span class="history-media-play"><i data-lucide="play"></i></span>`;const image=poster||order.original_photo_url;if(image)return `<img src="${esc(image)}" alt="Превью заказа" loading="lazy"/>`;return `<i data-lucide="loader-circle"></i>`}
-    function renderHistory(orders){state.historyOrders=orders;const list=document.getElementById("historyList");if(!orders.length){list.innerHTML=`<div class="empty"><div><i data-lucide="images"></i><strong>Здесь появятся ваши работы</strong><p>Создайте первую генерацию по шаблону.</p><button class="button primary" style="margin-top:16px" type="button" data-route="templates">Выбрать шаблон</button></div></div>`;bindRoutes();icons();return}list.innerHTML=orders.map(o=>{const created=o.created_at?new Date(o.created_at).toLocaleString(RedaktopI18n.language,{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"",label=o.status==="completed"?"Готово":STATUS[o.status]||o.status||"В очереди",kind=o.kind||"template",ready=Boolean(o.video_url);return `<article class="history-card ${ready?"has-video":""}"><button class="history-media" type="button" ${ready?`data-history-view="${esc(o.id)}" data-history-kind="${esc(kind)}" aria-label="Открыть ${esc(historyTitle(o))}"`:"disabled"}>${historyMedia(o)}</button><div class="history-info"><h3>${esc(historyTitle(o))}</h3><p>${esc(created)}${o.price_rub?` · ${formatTokens(o.price_rub)}`:""}</p></div><div class="history-actions"><span class="status ${statusClass(o.status,o.paid)}">${esc(label)}</span>${ready?`<button class="button secondary history-action" type="button" data-history-view="${esc(o.id)}" data-history-kind="${esc(kind)}"><i data-lucide="play"></i>Смотреть</button><button class="button primary history-action" type="button" data-history-download="${esc(o.id)}" data-history-kind="${esc(kind)}"><i data-lucide="download"></i>Скачать</button>`:""}</div></article>`}).join("");icons()}
+    function renderHistory(orders){state.historyOrders=orders;const list=document.getElementById("historyList");if(!orders.length){list.innerHTML=`<div class="empty"><div><i data-lucide="images"></i><strong>Здесь появятся ваши работы</strong><p>Создайте первую генерацию по шаблону.</p><button class="button primary" style="margin-top:16px" type="button" data-route="templates">Выбрать шаблон</button></div></div>`;bindRoutes();icons();return}list.innerHTML=orders.map(o=>{const created=o.created_at?new Date(o.created_at).toLocaleString(RedaktopI18n.language,{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"",label=parodyHistoryLabel(o)|| (o.status==="completed"?"Готово":STATUS[o.status]||o.status||"В очереди"),kind=o.kind||"template",ready=Boolean(o.video_url);return `<article class="history-card ${ready?"has-video":""}"><button class="history-media" type="button" ${ready?`data-history-view="${esc(o.id)}" data-history-kind="${esc(kind)}" aria-label="Открыть ${esc(historyTitle(o))}"`:"disabled"}>${historyMedia(o)}</button><div class="history-info"><h3>${esc(historyTitle(o))}</h3><p>${esc(created)}${o.price_rub?` · ${formatTokens(o.price_rub)}`:""}</p></div><div class="history-actions"><span class="status ${statusClass(o.status,o.paid)}">${esc(label)}</span>${ready?`<button class="button secondary history-action" type="button" data-history-view="${esc(o.id)}" data-history-kind="${esc(kind)}"><i data-lucide="play"></i>Смотреть</button><button class="button primary history-action" type="button" data-history-download="${esc(o.id)}" data-history-kind="${esc(kind)}"><i data-lucide="download"></i>Скачать</button>`:""}</div></article>`}).join("");icons()}
+    function parodyHistoryLabel(order){
+      const progress=order.parody_progress;
+      if(order.status!=="processing"||!progress)return "";
+      if(progress.phase==="assembling")return "Сборка ролика";
+      if(progress.phase==="confirming")return "Ожидаем подтверждения генерации";
+      return `Готово фрагментов: ${progress.complete} из ${progress.total}`;
+    }
     function openHistoryVideo(order){if(!order?.video_url)return;const title=historyTitle(order);openModal({eyebrow:"Готовый результат",title,body:order.media_kind==="photo"?`<img style="max-width:100%" src="${esc(order.video_url)}" alt="">`:`<video class="history-video" src="${esc(order.video_url)}" controls autoplay playsinline preload="auto"></video><p class="history-video-note">Видео доступно без водяного знака и ограничений просмотра.</p>`,actions:`<button class="button primary full" type="button" id="downloadHistoryModal"><i data-lucide="download"></i>Скачать</button>`});document.getElementById("downloadHistoryModal").onclick=e=>downloadHistoryVideo(order,e.currentTarget)}
     async function downloadHistoryVideo(order,button){if(!order?.video_url||!await ensureAuthenticated())return;const original=button?.innerHTML;if(button){button.disabled=true;button.textContent="Подготавливаем..."}try{const result=await apiRequest("/api/history-download",{method:"POST",body:{init_data:telegramInitData,item_id:order.id,kind:order.kind||"template"}});if(typeof tg?.downloadFile==="function"){tg.downloadFile({url:result.download_url,file_name:result.file_name},accepted=>{if(!accepted)open(result.download_url,"_blank","noopener,noreferrer")})}else{const link=document.createElement("a");link.href=result.download_url;link.download=result.file_name||"redaktop-video.mp4";link.rel="noopener";document.body.appendChild(link);link.click();link.remove()}toast("Скачивание началось")}catch(error){console.error("DOWNLOAD HISTORY VIDEO ERROR:",error);toast(error?.message||"Не удалось скачать видео")}finally{if(button){button.disabled=false;button.innerHTML=original;icons()}}}
-    async function loadHistory(){const list=document.getElementById("historyList");if(!hasAuth()){renderHistory([]);return}const requestUser=identityKey();list.innerHTML=`<div class="empty"><div><i data-lucide="loader-circle"></i><strong>Загружаем историю</strong></div></div>`;icons();try{const result=await apiRequest("/api/history",{method:"POST",body:{init_data:telegramInitData}});if(requestUser===identityKey())renderHistory(result.orders||[])}catch(error){console.error("LOAD HISTORY ERROR:",error);if(requestUser!==identityKey())return;list.innerHTML=`<div class="empty"><div><i data-lucide="triangle-alert"></i><strong>Не удалось загрузить историю</strong><p>${esc(error?.message||"Попробуйте ещё раз")}</p></div></div>`;icons()}}
+    async function loadHistory({quiet=false}={}){const list=document.getElementById("historyList");if(!hasAuth()){renderHistory([]);return}const requestUser=identityKey();if(!quiet){list.innerHTML=`<div class="empty"><div><i data-lucide="loader-circle"></i><strong>Загружаем историю</strong></div></div>`;icons();}try{const result=await apiRequest("/api/history",{method:"POST",body:{init_data:telegramInitData}});if(requestUser===identityKey()&&state.view==="history")renderHistory(result.orders||[])}catch(error){console.error("LOAD HISTORY ERROR:",error);if(requestUser!==identityKey()||quiet)return;list.innerHTML=`<div class="empty"><div><i data-lucide="triangle-alert"></i><strong>Не удалось загрузить историю</strong><p>${esc(error?.message||"Попробуйте ещё раз")}</p></div></div>`;icons()}}
     const paymentLocales={en:{locale:"en-US",currency:"USD"},es:{locale:"es-ES",currency:"EUR"},ru:{locale:"ru-RU",currency:"RUB"}};
     let paymentRates=null, paymentRatesRequest=null, paymentRatesExpires=0, paymentRatesFailed=false;
 
@@ -777,6 +814,7 @@
     function clearAccount(){
       tgUser=null;platformUserId=null;telegramUserId=null;accountEmail="";state.balance=0;
       santaTrialStatus=null;santaTrialIdentity="";santaTrialRetry=null;
+      parodyRetry=null;document.getElementById("parodyMessage").value="";
       state.files=[];state.customImages=[];state.presets=[];state.presetsLoaded=false;
       document.getElementById("photoInput").value="";
       document.getElementById("customImageInput").value="";
@@ -932,6 +970,7 @@
       document.getElementById("websiteSignOut").onclick=()=>websiteAuth.signOut().catch(()=>toast("Не удалось выйти. Попробуйте ещё раз."));
       loadPublishedModels().catch(error=>console.warn("Models unavailable",error.message));
       const catalogReady=loadTemplates();
+      document.getElementById("parodyMessage").addEventListener("input",syncParodyGreeting);
       if(!requested)navigate("home");
       if(!tg)await websiteAuth.init();
       if(!tg)await finishDirectTelegramLogin();
@@ -939,6 +978,7 @@
       if(hasAuth()&&!platformUserId)await loadAccount();
       await catalogReady;
       document.addEventListener("visibilitychange",()=>{if(!document.hidden){loadAccount();if(state.view==="history")loadHistory()}});
+      setInterval(()=>{if(!document.hidden&&state.view==="history"&&state.historyOrders.some(order=>order.template_slug==="putin_greeting"&&order.status==="processing"))void loadHistory({quiet:true});},10000);
     }
     init();
   </script>

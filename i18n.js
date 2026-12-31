@@ -9,6 +9,14 @@
 Купить токены|Buy tokens|Comprar tokens
 Подарок под ёлку|A Gift Under the Tree|Un regalo bajo el árbol
 Именное поздравление от Деда Мороза|Personalized Santa Greeting|Saludo personalizado de Papá Noel
+Поздравление от Путина|A Greeting from Putin|Saludo de Putin
+ИИ-пародия • не официальное обращение|AI parody • not an official address|Parodia de IA • no es un mensaje oficial
+Сократите поздравление до 45 секунд.|Shorten your greeting to 45 seconds.|Acorta la felicitación a 45 segundos.
+Проверьте текст поздравления|Check your greeting text|Revisa el texto de la felicitación
+Интро не входит в стоимость.|The intro does not affect the price.|La introducción no afecta al precio.
+Предыдущее поздравление ещё готовится|Your previous greeting is still in progress|Tu felicitación anterior sigue en preparación
+Сборка ролика|Assembling the video|Montando el vídeo
+Ожидаем подтверждения генерации|Waiting for generation confirmation|Esperando la confirmación de la generación
 Первая генерация 5 секунд — бесплатно|Your first 5-second video is free|Tu primer vídeo de 5 segundos es gratis
 Создать бесплатно|Create for free|Crear gratis
 Пример короткого текста: С Новым годом!|Short example: Happy New Year!|Ejemplo breve: ¡Feliz año!
@@ -407,6 +415,7 @@ Redaktop ai в браузере|REDAKTOP in your browser|REDAKTOP en tu navegado
 
   const messages = new Map(entries.map(([ru, en, es]) => [ru, { en, es }]));
   const patterns = [
+    [/^Готово фрагментов: (\d+) из (\d+)$/, (n,max) => `${n} of ${max} clips ready`, (n,max) => `${n} de ${max} fragmentos listos`],
     [/^(\d+)\/(\d+) символов$/, (n,max) => `${n}/${max} characters`, (n,max) => `${n}/${max} caracteres`],
     [/^Введите имя ребёнка, не больше (\d+) символов\.$/, max => `Enter the child's name, up to ${max} characters.`, max => `Introduce el nombre, con un máximo de ${max} caracteres.`],
     [/^Введите текст поздравления: от 1 до (\d+) символов, без ссылок\.$/, max => `Enter a greeting of 1–${max} characters, without links.`, max => `Escribe una felicitación de 1 a ${max} caracteres, sin enlaces.`],

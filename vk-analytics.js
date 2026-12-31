@@ -12,7 +12,7 @@
   const REG = "redaktop_vk_registration_v1";
   const TTL = 48 * 60 * 60 * 1000;
   const HOSTS = new Set(["redaktop.pro", "www.redaktop.pro"]);
-  const TEMPLATES = new Set(["gift_under_tree","ded_moroz_greeting","dance_with_dog","rap_in_car","zombie_drama","rap_in_studio","popstar","tektonik"]);
+  const TEMPLATES = new Set(["gift_under_tree","ded_moroz_greeting","putin_greeting","dance_with_dog","rap_in_car","zombie_drama","rap_in_studio","popstar","tektonik"]);
   const safeToken = /^[A-Za-z0-9._~-]{1,256}$/;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const strings = {
