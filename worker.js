@@ -5080,7 +5080,7 @@ async function checkParodyOrders(){
   if(!parodyConfig||checkingParody)return;
   checkingParody=true;
   try{
-    parodyWorker??=parody.buildWorker({config:parodyConfig,db:supabase,providerRequest:higgsfieldRequest,sign:signWebUpload,upload:uploadResultVideoToSupabase,ffprobe:ffprobePath});
+    parodyWorker??=parody.buildWorker({config:parodyConfig,db:supabase,providerRequest:higgsfieldRequest,sign:signWebUpload,upload:uploadResultVideoToSupabase,ffmpeg:ffmpegPath,ffprobe:ffprobePath});
     const {data,error}=await supabase.from("orders").select("id").eq("template_slug",PARODY_SLUG)
       .eq("status","processing").in("parody_stage",parody.runnable).order("updated_at",{ascending:true}).limit(8);
     if(error)throw Error("Greeting queue unavailable");

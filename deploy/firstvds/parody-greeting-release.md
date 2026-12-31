@@ -12,9 +12,8 @@ creates the template inactive and does not upload media or start a generation.
    generation API. The intro stays local to the worker during assembly.
 3. Configure `REDAKTOP_PARODY_PORTRAIT`, `REDAKTOP_PARODY_VOICE`,
    `REDAKTOP_PARODY_INTRO`, `REDAKTOP_PARODY_COVER`, and exact provider
-   `REDAKTOP_PARODY_RESULT_HOSTS`. Configure an absolute
-   `REDAKTOP_PARODY_FFMPEG` with `drawtext` and an absolute Cyrillic-capable
-   `REDAKTOP_PARODY_FONT`. Verify them in the deployment container.
+   `REDAKTOP_PARODY_RESULT_HOSTS`. Verify the bundled FFmpeg and watermark asset
+   in the deployment container; no system font or `drawtext` filter is needed.
 4. Verify the approved MiniMax output and coverage of the content checks. The
    keyword prefilter is not a complete moderation service. Verify the integration
    end to end before enabling the admin switch and `REDAKTOP_PARODY_ENABLED=true`.

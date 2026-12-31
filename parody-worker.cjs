@@ -11,14 +11,14 @@ function configFor(env){
   if(env.REDAKTOP_PARODY_ENABLED!=="true")return null;
   const keys=[env.REDAKTOP_PARODY_PORTRAIT,env.REDAKTOP_PARODY_VOICE,env.REDAKTOP_PARODY_INTRO];
   const hosts=(env.REDAKTOP_PARODY_RESULT_HOSTS||"").split(",").map(host=>host.trim().toLowerCase()).filter(Boolean);
-  const font=env.REDAKTOP_PARODY_FONT,ffmpeg=env.REDAKTOP_PARODY_FFMPEG,cover=env.REDAKTOP_PARODY_COVER;
+  const cover=env.REDAKTOP_PARODY_COVER;
   if(keys.some(key=>!/^parody\/[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(key||""))||
-    !font||!ffmpeg||!path.isAbsolute(font)||!path.isAbsolute(ffmpeg)||!/^https:\/\/redaktop\.pro\/assets\/[a-zA-Z0-9_./-]+\.(?:webp|png|jpg)$/.test(cover||"")||
+    !/^https:\/\/redaktop\.pro\/assets\/[a-zA-Z0-9_./-]+\.(?:webp|png|jpg)$/.test(cover||"")||
     !hosts.length||hosts.some(host=>!/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(host)))return null;
-  return {keys,hosts,font,ffmpeg,cover};
+  return {keys,hosts,cover};
 }
 
-function buildWorker({config,db,providerRequest,sign,upload,ffprobe,fetchMedia=fetch}){
+function buildWorker({config,db,providerRequest,sign,upload,ffmpeg,ffprobe,fetchMedia=fetch}){
   const read=async id=>{
     const {data,error}=await db.from("orders").select("parody_stage,parody_state,template_options,price_rub")
       .eq("id",id).eq("template_slug",SLUG).maybeSingle();
@@ -88,7 +88,7 @@ function buildWorker({config,db,providerRequest,sign,upload,ffprobe,fetchMedia=f
     try{
       const files=[await sign(config.keys[2]),...videos].map((url,i)=>({url,target:path.join(workdir,`input-${i}.mp4`)}));
       for(const entry of files)await file(entry.url,entry.target);
-      const output=await assembleParody({ffmpeg:config.ffmpeg,ffprobe,font:config.font,workdir,files:files.map(entry=>entry.target)});
+      const output=await assembleParody({ffmpeg,ffprobe,workdir,files:files.map(entry=>entry.target)});
       const url=await upload(output,id);
       return {path:url,marked:true,verified:true};
     }finally{await fs.rm(workdir,{recursive:true,force:true});}
